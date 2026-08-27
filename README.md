@@ -1,12 +1,12 @@
-# 🏦 HomeBank2 (Banco Costeño) - v1.3
+# 🏦 Banco Costeño (HomeBank2) - v1.4
 
 ![Android](https://img.shields.io/badge/Platform-Android-green.svg)
 ![Kotlin](https://img.shields.io/badge/Language-Kotlin-purple.svg)
 ![Compose](https://img.shields.io/badge/UI-Jetpack%20Compose-blue.svg)
 ![Material3](https://img.shields.io/badge/Design-Material%203-amber.svg)
-![Version](https://img.shields.io/badge/Version-1.3-brightgreen.svg)
+![Version](https://img.shields.io/badge/Version-1.4-brightgreen.svg)
 
-**HomeBank2** es una aplicación móvil nativa para Android moderna, fluida y potente, diseñada para la gestión de finanzas personales con compatibilidad total nativa para archivos `.xhb` del ecosistema **HomeBank**.
+**Banco Costeño (HomeBank2)** es una aplicación móvil nativa para Android moderna, fluida y potente, diseñada para la gestión de finanzas personales con compatibilidad total nativa para archivos `.xhb` del ecosistema **HomeBank**.
 
 ---
 
