@@ -1,0 +1,269 @@
+<resources>
+    <string name="app_name">Bancosteño</string>
+
+    <!-- General Actions & Buttons -->
+    <string name="accept">Accept</string>
+    <string name="cancel">Cancel</string>
+    <string name="save">Save</string>
+    <string name="save_as">Save as</string>
+    <string name="open">Open</string>
+    <string name="refresh">Refresh</string>
+    <string name="info">Information</string>
+    <string name="add">Add</string>
+    <string name="edit">Edit</string>
+    <string name="delete">Delete</string>
+    <string name="close">Close</string>
+    <string name="search">Search</string>
+    <string name="clear_filters">Clear Filter</string>
+    <string name="inherit">Inherit</string>
+    <string name="combine">Merge</string>
+    <string name="convert">Convert</string>
+    <string name="load_template">Open Template / Scheduled</string>
+    <string name="save_and_keep">Save and Keep</string>
+    <string name="exit">Exit</string>
+    <string name="preferences">Preferences</string>
+    <string name="credits_author">Made by iamvitalJT - 2026</string>
+    <string name="app_version_label">Version %s</string>
+    <string name="unsaved_tag">(Unsaved)</string>
+
+    <!-- Unsaved Exit Dialog -->
+    <string name="unsaved_exit_title">Unsaved Changes</string>
+    <string name="unsaved_exit_message">Do you want to save your changes before exiting?</string>
+    <string name="save_and_exit">Save &amp; Exit</string>
+    <string name="exit_without_saving">Discard &amp; Exit</string>
+    <string name="clean_exit_title">Exit Bancosteño?</string>
+    <string name="clean_exit_message">Are you sure you want to exit the application?</string>
+
+    <!-- Dialog $menuFirstTime -->
+    <string name="first_time_title">Test Warning &amp; Disclaimer</string>
+    <string name="first_time_text">This application is inspired by the free software HomeBank, so it is also designed to be able to run and export .xhb files. This has no relation to the original authors of HomeBank.</string>
+
+    <!-- Dialog $menuWelcome -->
+    <string name="welcome_title">Welcome to Bancosteño</string>
+    <string name="welcome_open_last">Open last file</string>
+    <string name="welcome_create_new">Create new file</string>
+    <string name="welcome_open_file">Open existing file</string>
+    <string name="welcome_show_next_time">Show this dialog next time</string>
+    <string name="welcome_error_uri">Unable to open last file. Please select a file manually.</string>
+
+    <!-- Navigation & Titles -->
+    <string name="file_menu_title">File</string>
+    <string name="nav_save">Save</string>
+    <string name="nav_accounts">Accounts Management</string>
+    <string name="nav_payees">Payees Management</string>
+    <string name="nav_categories">Categories Management</string>
+    <string name="nav_scheduled">Scheduled &amp; Templates</string>
+
+    <!-- Dashboard Tabs -->
+    <string name="tab_accounts">Accounts</string>
+    <string name="tab_total_chart">Total Chart</string>
+    <string name="tab_report">Current Balance</string>
+    <string name="tab_report_advanced">Report Info</string>
+    <string name="tab_scheduled">Scheduled</string>
+    <string name="tab_future">Future</string>
+    <string name="tab_reminders">Reminders</string>
+    <string name="tab_templates">Templates</string>
+
+    <!-- Informe Filter & Drill-down -->
+    <string name="select_dimension_items">Select %1$s</string>
+    <string name="select_all">Select All</string>
+    <string name="deselect_all">Deselect All</string>
+    <string name="detail_breakdown_title">%1$s</string>
+
+    <!-- Saldo Actual Filters -->
+    <string name="filter_title">View Filters</string>
+    <string name="filter_show_cleared">View Cleared</string>
+    <string name="filter_show_reconciled">View Reconciled</string>
+    <string name="filter_show_today">View Today</string>
+    <string name="filter_include_reminders">Include Reminders</string>
+    <string name="filter_order_by">Order by:</string>
+    <string name="filter_view_general">General view:</string>
+    <string name="filter_view_cleared">Cleared</string>
+    <string name="filter_view_reconciled">Reconciled</string>
+    <string name="filter_view_today">Today</string>
+    <string name="filter_by_type">Account Type</string>
+    <string name="filter_by_institution">Institution</string>
+    <string name="no_institution">No Institution</string>
+    <string name="filter_button">Filters</string>
+    <string name="type_total">Total</string>
+    <string name="filter_group_by_category">Category</string>
+    <string name="filter_group_by_payee">Payee</string>
+    <string name="filter_group_by_account">Account</string>
+    <string name="filter_interval">Time Interval</string>
+    <string name="filter_today">Today</string>
+    <string name="filter_yesterday">Yesterday</string>
+    <string name="filter_this_week">This week</string>
+    <string name="filter_this_fortnight">This fortnight</string>
+    <string name="filter_this_month">This month</string>
+    <string name="filter_this_quarter">This quarter</string>
+    <string name="filter_this_semester">This semester</string>
+    <string name="filter_this_year">This year</string>
+
+    <!-- Account Details & Form -->
+    <string name="account">Account</string>
+    <string name="all_accounts">All accounts</string>
+    <string name="account_name">Account Name</string>
+    <string name="account_type">Account Type</string>
+    <string name="account_initial_balance">Initial Balance</string>
+    <string name="account_bank">Financial Institution</string>
+    <string name="account_number">Account Number</string>
+    <string name="type_bank">Bank</string>
+    <string name="type_cash">Cash</string>
+    <string name="type_asset">Asset</string>
+    <string name="type_credit_card">Credit Card</string>
+    <string name="type_liability">Liability</string>
+
+    <!-- Transactions -->
+    <string name="transaction">Transaction</string>
+    <string name="add_transaction">Add Transaction</string>
+    <string name="edit_transaction">Edit Transaction</string>
+    <string name="type_expense">Expense</string>
+    <string name="type_income">Income</string>
+    <string name="type_transfer">Transfer</string>
+    <string name="amount">Amount</string>
+    <string name="date">Date</string>
+    <string name="payee">Payee</string>
+    <string name="category">Category</string>
+    <string name="payment_mode">Payment Mode</string>
+    <string name="status">Status</string>
+    <string name="status_none">None (Uncleared)</string>
+    <string name="status_cleared">Cleared</string>
+    <string name="status_reconciled">Reconciled</string>
+    <string name="status_void">Void</string>
+    <string name="notes">Notes / Info</string>
+    <string name="tags">Tags</string>
+    <string name="source_account">Source Account</string>
+    <string name="destination_account">Destination Account</string>
+    <string name="reminder">Reminder (Bell)</string>
+
+    <!-- Category Modal -->
+    <string name="categories_title">Categories Management</string>
+    <string name="filter_all">All</string>
+    <string name="combine_category_title">Merge Categories</string>
+    <string name="combine_category_desc">Select target category to reassign all movements from \"%1$s\" before deleting it.</string>
+    <string name="combine_category_notice">Selected category to replace: %1$s</string>
+    <string name="combine_include_subcategories">Include subcategories</string>
+    <string name="combine_confirm_title">Confirm Merge</string>
+    <string name="combine_confirm_msg_with_sub">All transactions and subcategories will be moved from \"%1$s\" ➡️ \"%2$s\". Subcategories will now belong to \"%2$s\" and \"%1$s\" will be deleted.</string>
+    <string name="combine_confirm_msg_without_sub">Only direct transactions will be moved from \"%1$s\" ➡️ \"%2$s\". Its subcategories will become parentless and \"%1$s\" will be deleted.</string>
+    <string name="confirm">Confirm</string>
+    <string name="select_category_prompt">Select a category from the list to edit, delete, or merge.</string>
+
+    <!-- Payee Modal -->
+    <string name="payees_title">Payees Management</string>
+    <string name="default_category">Default Category</string>
+    <string name="default_payment_mode">Default Payment Mode</string>
+
+    <!-- Scheduled Modal & Tab -->
+    <string name="scheduled_title">Scheduled &amp; Templates</string>
+    <string name="convert_to_scheduled">Convert to Scheduled</string>
+    <string name="convert_to_template">Convert to Template</string>
+    <string name="frequency">Frequency</string>
+    <string name="action_skip">Skip</string>
+    <string name="action_edit_and_post">Edit &amp; Post</string>
+    <string name="action_post">Post</string>
+    <string name="overdue_warning">⚠️ DANGER: Overdue</string>
+    <string name="edit_and_post_title">Edit &amp; Post Scheduled</string>
+
+    <!-- Preferences -->
+    <string name="pref_language">Application Language</string>
+    <string name="lang_system">System Default</string>
+    <string name="lang_es">Spanish</string>
+    <string name="lang_en">English</string>
+    <string name="pref_theme">Application Theme</string>
+    <string name="theme_system">System</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
+    <string name="pref_welcome">Show welcome screen on startup</string>
+    <string name="pref_tab_order">Tab Order</string>
+    <string name="pref_auto_save_title">Auto-Save</string>
+    <string name="pref_auto_save_enable">Automatic saving</string>
+    <string name="pref_auto_save_frequency">Save frequency</string>
+    <string name="auto_save_on_transaction">On recording a transaction</string>
+    <string name="auto_save_every_1_min">Every 1 minute</string>
+    <string name="auto_save_every_5_min">Every 5 minutes</string>
+    <string name="pref_system_title">System</string>
+    <string name="pref_allow_edit_reconciled">Allow editing and deleting reconciled transactions</string>
+
+    <!-- Loading Dialog -->
+    <string name="loading_preparing_everything">Preparing everything</string>
+    <string name="loading_please_wait">Loading...</string>
+
+    <!-- Payment Modes -->
+    <string name="paymode_none">None</string>
+    <string name="paymode_credit_card">Credit Card</string>
+    <string name="paymode_check">Check</string>
+    <string name="paymode_cash">Cash</string>
+    <string name="paymode_transfer">Bank Transfer</string>
+    <string name="paymode_internal_transfer">Internal Transfer</string>
+    <string name="paymode_debit_card">Debit Card</string>
+    <string name="paymode_standing_order">Standing Order / Immediate</string>
+    <string name="paymode_electronic_payment">Electronic Payment</string>
+    <string name="paymode_deposit">Deposit</string>
+    <string name="paymode_fi_fee">FI Fee</string>
+
+    <!-- Balances & Summaries -->
+    <string name="balance">Balance</string>
+    <string name="running_balance">Running Balance</string>
+    <string name="cleared_balance">Cleared Balance</string>
+    <string name="reconciled_balance">Reconciled Balance</string>
+    <!-- Notifications Preferences -->
+    <string name="pref_notifications_title">Notifications</string>
+    <string name="pref_notifications_enable">Notify Overdue Scheduled</string>
+    <string name="pref_notify_day_before">Remind the day before</string>
+    <string name="pref_notify_day_before_desc">Notifies you 1 day in advance of upcoming due dates</string>
+    <string name="pref_notification_frequency">Notification frequency</string>
+    <string name="notification_freq_1">1 time</string>
+    <string name="notification_freq_2">2 times</string>
+    <string name="notification_freq_3">3 times</string>
+    <string name="notification_info_1">Notifications will be sent at 6:00 AM.</string>
+    <string name="notification_info_2">Notifications will be sent at 6:00 AM and 12:00 PM.</string>
+    <string name="notification_info_3">Notifications will be sent at 6:00 AM, 12:00 PM and 6:00 PM.</string>
+    <string name="notification_permission_required">Notification permissions are required to enable this feature</string>
+
+    <!-- Notification Messages -->
+    <string name="notification_title_overdue">ATTENTION! Pending Scheduled Item</string>
+    <string name="notification_body_overdue">TODAY %1$s is due for %2$s</string>
+    <string name="notification_title_tomorrow">Upcoming Due Date</string>
+    <string name="notification_body_tomorrow">Tomorrow %1$s is due for %2$s</string>
+
+    <string name="no_file_loaded">No file loaded</string>
+    <string name="new_file_default_name">New_Budget.xhb</string>
+
+    <!-- Transaction Filter Modal Strings -->
+    <string name="filter_transactions_title">Transaction Filter</string>
+    <string name="filter_section_date">Date</string>
+    <string name="filter_section_type">Type</string>
+    <string name="filter_section_status">Status</string>
+    <string name="filter_section_payee">Payee</string>
+    <string name="filter_section_category">Category</string>
+    <string name="filter_section_tag">Tag</string>
+    <string name="filter_section_amount">Amount</string>
+    <string name="filter_section_text">Text</string>
+    <string name="filter_show_always">Always Show</string>
+    <string name="filter_show_empty_cleared">Empty / Void</string>
+    <string name="filter_mode_include">Include</string>
+    <string name="filter_mode_exclude">Exclude</string>
+    <string name="filter_from">From:</string>
+    <string name="filter_to">To:</string>
+    <string name="filter_amount_negative_hint">Use negative numbers to filter by expenses</string>
+    <string name="filter_btn_all">All</string>
+    <string name="filter_btn_none">None</string>
+    <string name="filter_btn_invert">Invert</string>
+    <string name="filter_last_week">Last week</string>
+    <string name="filter_last_fortnight">Last fortnight</string>
+    <string name="filter_last_month">Last month</string>
+    <string name="filter_last_quarter">Last quarter</string>
+    <string name="filter_last_semester">Last semester</string>
+    <string name="filter_last_year">Last year</string>
+    <string name="filter_custom">Custom</string>
+    <string name="no_payee">(No payee)</string>
+    <string name="status_none_empty">[ ] None (Empty)</string>
+    <string name="no_tags_found">No registered tags found.</string>
+    <string name="filter_text_search_placeholder">Search in notes/memo...</string>
+    <string name="filter_case_sensitive">Case sensitive</string>
+    <string name="type_expense_transfer">Expense transfer</string>
+    <string name="type_income_transfer">Income transfer</string>
+    <string name="uncategorized">(Uncategorized)</string>
+    <string name="select_date">Select</string>
+</resources>
