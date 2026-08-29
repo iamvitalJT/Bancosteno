@@ -213,7 +213,7 @@ fun AccountsTab(
                 enabled = selectedTransaction != null && canModifyReconciled,
                 onClick = {
                     selectedTransaction?.let {
-                        if (it.st != Transaction.STATUS_RECONCILED || allowEditReconciled) {
+                        if (!isReconciled || allowEditReconciled) {
                             onEditTransaction(it)
                         }
                     }
@@ -221,7 +221,8 @@ fun AccountsTab(
             ) {
                 Icon(
                     imageVector = if (isReconciled && !allowEditReconciled) Icons.Default.Lock else Icons.Default.Edit,
-                    contentDescription = null
+                    contentDescription = stringResource(R.string.edit),
+                    tint = if (selectedTransaction != null && canModifyReconciled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
                 )
             }
 
@@ -229,7 +230,7 @@ fun AccountsTab(
                 enabled = selectedTransaction != null && canModifyReconciled,
                 onClick = {
                     selectedTransaction?.let {
-                        if (it.st != Transaction.STATUS_RECONCILED || allowEditReconciled) {
+                        if (!isReconciled || allowEditReconciled) {
                             onDeleteTransaction(it.key)
                             selectedTransaction = null
                         }

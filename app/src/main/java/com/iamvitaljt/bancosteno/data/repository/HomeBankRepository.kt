@@ -26,6 +26,23 @@ class HomeBankRepository {
         _isDirty.value = false
     }
 
+    suspend fun reloadCurrentFile(context: android.content.Context) {
+        val uri = _activeUri.value
+        if (uri != null) {
+            try {
+                val parsed = com.iamvitaljt.bancosteno.data.local.saf.StorageManager.readHomeBankFile(context, uri)
+                if (parsed != null) {
+                    _data.value = parsed
+                    _isDirty.value = false
+                }
+            } catch (e: Exception) {
+                // Retain current state on error
+            }
+        } else {
+            _data.value = _data.value.copy()
+        }
+    }
+
     fun newFile() {
         val defaultData = HomeBankData(
             accounts = listOf(
@@ -283,13 +300,57 @@ class HomeBankRepository {
         markDirty()
     }
 
+    fun computeNextMatchDate(currentDate: LocalDate, everyMonths: Int, wday: Int, mpos: Int): LocalDate {
+        val targetMonthDate = currentDate.plusMonths(everyMonths.toLong())
+        val year = targetMonthDate.year
+        val month = targetMonthDate.month
+        val lengthOfMonth = targetMonthDate.lengthOfMonth()
+
+        if (wday == 8) { // Relative day of month
+            val dayNumber = when (mpos) {
+                0 -> 1
+                1 -> 2
+                2 -> 3
+                3 -> 4
+                4 -> lengthOfMonth // Last day of month
+                else -> 1
+            }
+            val safeDay = dayNumber.coerceAtMost(lengthOfMonth)
+            return LocalDate.of(year, month, safeDay)
+        } else if (wday in 1..7) { // Day of week (1=Lunes .. 7=Domingo)
+            val targetDayOfWeek = java.time.DayOfWeek.of(wday)
+            val matchingDays = (1..lengthOfMonth).map { day ->
+                LocalDate.of(year, month, day)
+            }.filter { it.dayOfWeek == targetDayOfWeek }
+
+            if (matchingDays.isEmpty()) return targetMonthDate
+
+            return when (mpos) {
+                0 -> matchingDays.first()
+                1 -> matchingDays.getOrElse(1) { matchingDays.last() }
+                2 -> matchingDays.getOrElse(2) { matchingDays.last() }
+                3 -> matchingDays.getOrElse(3) { matchingDays.last() }
+                4 -> matchingDays.last()
+                else -> matchingDays.first()
+            }
+        }
+
+        return targetMonthDate
+    }
+
     fun advanceScheduledNextDate(sch: Scheduled): Scheduled? {
         val currentDate = if (sch.nextdate != 0L) RataDieConverter.fromRataDie(sch.nextdate) else LocalDate.now()
         val everyVal = if (sch.every > 0) sch.every else 1
         val nextLocalDate = when (sch.unit) {
             0 -> currentDate.plusDays(everyVal.toLong())
             1 -> currentDate.plusWeeks(everyVal.toLong())
-            2 -> currentDate.plusMonths(everyVal.toLong())
+            2 -> {
+                if (sch.wday > 0) {
+                    computeNextMatchDate(currentDate, everyVal, sch.wday, sch.mpos)
+                } else {
+                    currentDate.plusMonths(everyVal.toLong())
+                }
+            }
             3 -> currentDate.plusYears(everyVal.toLong())
             else -> currentDate.plusMonths(everyVal.toLong())
         }
@@ -322,6 +383,8 @@ class HomeBankRepository {
             payee = sch.payee,
             category = sch.category,
             paymode = sch.paymode,
+            flags = (sch.flags and Transaction.FLAG_REMINDER),
+            st = sch.st,
             memo = sch.name.ifEmpty { sch.memo },
             tags = sch.tags
         )

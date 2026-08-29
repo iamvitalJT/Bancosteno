@@ -30,6 +30,7 @@ fun CategoryModal(
 ) {
     var selectedCategory by remember { mutableStateOf<Category?>(null) }
     var filterType by remember { mutableStateOf("all") } // "all", "expense", "income"
+    var sortMode by remember { mutableStateOf(0) } // 0 = arrival/original, 1 = A-Z, 2 = Z-A
     val expandedParentKeys = remember { mutableStateListOf<Int>() }
 
     var showForm by remember { mutableStateOf(false) }
@@ -64,13 +65,18 @@ fun CategoryModal(
         showForm = true
     }
 
-    val rootCategories = remember(categories, filterType) {
+    val rootCategories = remember(categories, filterType, sortMode) {
         val filtered = when (filterType) {
             "expense" -> categories.filter { !it.isIncome }
             "income" -> categories.filter { it.isIncome }
             else -> categories
         }
-        filtered.filter { it.parent == 0 }
+        val roots = filtered.filter { it.parent == 0 }
+        when (sortMode) {
+            1 -> roots.sortedBy { it.name.lowercase() }
+            2 -> roots.sortedByDescending { it.name.lowercase() }
+            else -> roots
+        }
     }
 
     AlertDialog(
@@ -383,6 +389,25 @@ fun CategoryModal(
                             ) {
                                 Icon(Icons.AutoMirrored.Filled.CallMerge, contentDescription = stringResource(R.string.combine))
                             }
+                            IconButton(
+                                onClick = { sortMode = (sortMode + 1) % 3 }
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(
+                                        imageVector = Icons.Default.SortByAlpha,
+                                        contentDescription = "Ordenar",
+                                        tint = if (sortMode != 0) MaterialTheme.colorScheme.primary else Color.Gray
+                                    )
+                                    if (sortMode != 0) {
+                                        Text(
+                                            text = if (sortMode == 1) "A-Z" else "Z-A",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.primary
+                                        )
+                                    }
+                                }
+                            }
                         }
 
                         if (selectedCategory == null) {
@@ -399,8 +424,13 @@ fun CategoryModal(
                         // Expandable Tree View for Categories
                         LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             items(rootCategories) { parentCat ->
-                                val children = remember(categories, parentCat) {
-                                    categories.filter { it.parent == parentCat.key }
+                                val children = remember(categories, parentCat, sortMode) {
+                                    val sub = categories.filter { it.parent == parentCat.key }
+                                    when (sortMode) {
+                                        1 -> sub.sortedBy { it.name.lowercase() }
+                                        2 -> sub.sortedByDescending { it.name.lowercase() }
+                                        else -> sub
+                                    }
                                 }
                                 val isExpanded = expandedParentKeys.contains(parentCat.key)
                                 val isParentSelected = selectedCategory?.key == parentCat.key

@@ -164,6 +164,79 @@
     <string name="action_post">Post</string>
     <string name="overdue_warning">⚠️ DANGER: Overdue</string>
     <string name="edit_and_post_title">Edit &amp; Post Scheduled</string>
+    <string name="btn_schedule">Schedule</string>
+    <string name="schedule_modal_title">Schedule, Frequency and Occurrences</string>
+    <string name="scheduled_add_title">Add Scheduled Transaction / Template</string>
+    <string name="scheduled_edit_title">Edit Scheduled Transaction / Template</string>
+    <string name="scheduled_active_title">Scheduled Active</string>
+    <string name="scheduled_template_title">Converted to Template</string>
+    <string name="scheduled_active_desc">Will execute on scheduled dates</string>
+    <string name="scheduled_template_desc">Will only serve as a transaction template</string>
+    <string name="repetition_pattern">Repetition Pattern</string>
+    <string name="pattern_daily">Daily</string>
+    <string name="pattern_weekly">Weekly</string>
+    <string name="pattern_monthly">Monthly</string>
+    <string name="pattern_yearly">Yearly</string>
+    <string name="match_rule_label">Match with:</string>
+    <string name="position_label">Position</string>
+    <string name="mpos_first">First</string>
+    <string name="mpos_second">Second</string>
+    <string name="mpos_third">Third</string>
+    <string name="mpos_fourth">Fourth</string>
+    <string name="mpos_last">Last</string>
+    <string name="day_label">Day</string>
+    <string name="wday_day">Day</string>
+    <string name="wday_monday">Monday</string>
+    <string name="wday_tuesday">Tuesday</string>
+    <string name="wday_wednesday">Wednesday</string>
+    <string name="wday_thursday">Thursday</string>
+    <string name="wday_friday">Friday</string>
+    <string name="wday_saturday">Saturday</string>
+    <string name="wday_sunday">Sunday</string>
+    <string name="execution_date_prefix">Execution Date: %1$s</string>
+    <string name="occurrence_limit_label">Occurrence Limit / Months (0 = No limit)</string>
+    <string name="duplicate">Duplicate</string>
+    <string name="no_scheduled_registered">No scheduled transactions registered</string>
+    <string name="unassigned_account">No assigned account</string>
+
+    <!-- Reports Tab Localization -->
+    <string name="preparing_data_title">Updating</string>
+    <string name="preparing_data_message">Preparing everything...</string>
+    <string name="mode_total">Total Mode</string>
+    <string name="mode_time">Time Mode</string>
+    <string name="view_by">View by</string>
+    <string name="view_by_category">Category</string>
+    <string name="view_by_payee">Payee</string>
+    <string name="view_by_account">Account</string>
+    <string name="view_by_group">Account Group</string>
+    <string name="view_by_tag">Tag</string>
+    <string name="view_by_month">Month</string>
+    <string name="view_by_year">Year</string>
+    <string name="filter_dimension">Filter %1$s</string>
+    <string name="total_global">Grand Total</string>
+    <string name="time_interval">Time Interval</string>
+    <string name="interval_month">Month</string>
+    <string name="interval_year">Year</string>
+    <string name="interval_fortnight">Fortnight</string>
+    <string name="interval_quarter">Quarter</string>
+    <string name="interval_semester">Semester</string>
+    <string name="interval_week">Week</string>
+    <string name="interval_day">Day</string>
+    <string name="time_all">All time</string>
+    <string name="custom_range">Custom Range</string>
+    <string name="date_from_prefix">From: %1$s</string>
+    <string name="date_to_prefix">To: %1$s</string>
+    <string name="view_list">View List</string>
+    <string name="view_donut">View Donut</string>
+    <string name="view_bar">View Bars</string>
+    <string name="uncategorized">No Category</string>
+    <string name="unassigned_payee">No Payee</string>
+    <string name="unassigned_account_alt">No Account</string>
+    <string name="unassigned_tags">No Tags</string>
+    <string name="general">General</string>
+    <string name="subcategory">Subcategory</string>
+    <string name="group_prefix">Group #%1$d</string>
+    <string name="filter_items">Items</string>
 
     <!-- Preferences -->
     <string name="pref_language">Application Language</string>
@@ -264,6 +337,5 @@
     <string name="filter_case_sensitive">Case sensitive</string>
     <string name="type_expense_transfer">Expense transfer</string>
     <string name="type_income_transfer">Income transfer</string>
-    <string name="uncategorized">(Uncategorized)</string>
     <string name="select_date">Select</string>
 </resources>

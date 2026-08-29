@@ -287,6 +287,7 @@ class MainActivity : AppCompatActivity() {
                                 filterGroupByMode = filterGroupByMode,
                                 filterIncludeReminders = filterIncludeReminders,
                                 allowEditReconciled = allowEditReconciled,
+                                onRefreshData = { repository.reloadCurrentFile(this@MainActivity) },
                                 onChartIntervalChange = { scope.launch { appPreferences.setChartInterval(it) } },
                                 onFilterShowClearedChange = { scope.launch { appPreferences.setFilterShowCleared(it) } },
                                 onFilterShowReconciledChange = { scope.launch { appPreferences.setFilterShowReconciled(it) } },

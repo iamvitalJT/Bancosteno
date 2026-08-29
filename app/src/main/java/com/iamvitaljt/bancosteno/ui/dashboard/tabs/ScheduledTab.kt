@@ -59,6 +59,8 @@ fun ScheduledTab(
     var editPostNotes by remember { mutableStateOf("") }
     var editPostTags by remember { mutableStateOf("") }
     var editPostTransactionType by remember { mutableStateOf("expense") } // "expense", "income", "transfer"
+    var editPostStatus by remember { mutableStateOf(Transaction.STATUS_NONE) }
+    var editPostReminderFlag by remember { mutableStateOf(false) }
     var showDatePicker by remember { mutableStateOf(false) }
 
     fun openEditAndPostModal(sch: Scheduled) {
@@ -78,6 +80,8 @@ fun ScheduledTab(
         editPostPaymode = sch.paymode
         editPostNotes = sch.memo.ifEmpty { sch.name }
         editPostTags = sch.tags
+        editPostStatus = sch.st
+        editPostReminderFlag = (sch.flags and Transaction.FLAG_REMINDER) != 0
     }
 
     val paymodes = mapOf(
@@ -275,6 +279,69 @@ fun ScheduledTab(
                         }
                     }
 
+                    // Status Selector & Bell Alert Toggle
+                    Text(text = stringResource(R.string.status), style = MaterialTheme.typography.labelMedium)
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        SingleChoiceSegmentedButtonRow(modifier = Modifier.weight(1f)) {
+                            SegmentedButton(
+                                selected = editPostStatus == Transaction.STATUS_NONE,
+                                onClick = { editPostStatus = Transaction.STATUS_NONE },
+                                shape = SegmentedButtonDefaults.itemShape(index = 0, count = 4),
+                                icon = {}
+                            ) {
+                                Text("[ ]")
+                            }
+                            SegmentedButton(
+                                selected = editPostStatus == Transaction.STATUS_CLEARED,
+                                onClick = { editPostStatus = Transaction.STATUS_CLEARED },
+                                shape = SegmentedButtonDefaults.itemShape(index = 1, count = 4),
+                                icon = {}
+                            ) {
+                                Icon(Icons.Default.MoreHoriz, contentDescription = stringResource(R.string.status_cleared))
+                            }
+                            SegmentedButton(
+                                selected = editPostStatus == Transaction.STATUS_RECONCILED,
+                                onClick = { editPostStatus = Transaction.STATUS_RECONCILED },
+                                shape = SegmentedButtonDefaults.itemShape(index = 2, count = 4),
+                                icon = {}
+                            ) {
+                                Icon(
+                                    Icons.Default.CheckCircle,
+                                    contentDescription = stringResource(R.string.status_reconciled),
+                                    tint = if (editPostStatus == Transaction.STATUS_RECONCILED) Color(0xFF4CAF50) else LocalContentColor.current
+                                )
+                            }
+                            SegmentedButton(
+                                selected = editPostStatus == Transaction.STATUS_VOID,
+                                onClick = { editPostStatus = Transaction.STATUS_VOID },
+                                shape = SegmentedButtonDefaults.itemShape(index = 3, count = 4),
+                                icon = {}
+                            ) {
+                                Icon(Icons.Default.Block, contentDescription = stringResource(R.string.status_void))
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.width(4.dp))
+
+                        FilledIconToggleButton(
+                            checked = editPostReminderFlag,
+                            onCheckedChange = { editPostReminderFlag = it },
+                            colors = IconButtonDefaults.filledIconToggleButtonColors(
+                                checkedContainerColor = Color(0xFFFFC107),
+                                checkedContentColor = Color.Black
+                            )
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Notifications,
+                                contentDescription = stringResource(R.string.reminder)
+                            )
+                        }
+                    }
+
                     // Notes & Tags
                     OutlinedTextField(
                         value = editPostNotes,
@@ -293,6 +360,8 @@ fun ScheduledTab(
                         val catId = categories.find { it.getFormattedName(categories).equals(editPostCategoryText.trim(), ignoreCase = true) || it.name.equals(editPostCategoryText.trim(), ignoreCase = true) }?.key ?: 0
                         val payeeId = payees.find { it.name.equals(editPostPayeeText.trim(), ignoreCase = true) }?.key ?: 0
 
+                        val remFlag = if (editPostReminderFlag) Transaction.FLAG_REMINDER else 0
+
                         val tx = Transaction(
                             key = 0,
                             date = RataDieConverter.toRataDie(editPostDate),
@@ -302,6 +371,8 @@ fun ScheduledTab(
                             payee = payeeId,
                             category = catId,
                             paymode = if (editPostTransactionType == "transfer") Transaction.PAYMODE_INTERNAL_TRANSFER else editPostPaymode,
+                            flags = remFlag,
+                            st = editPostStatus,
                             memo = editPostNotes.trim(),
                             tags = editPostTags.trim()
                         )
@@ -332,7 +403,7 @@ fun ScheduledTab(
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    text = "No hay transacciones programadas registradas",
+                    text = stringResource(R.string.no_scheduled_registered),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -382,7 +453,7 @@ fun ScheduledTab(
                                     }
 
                                     Text(
-                                        text = if (accName.isNotBlank()) "$accName ${if (catName.isNotEmpty()) "• $catName" else ""}" else "Sin cuenta asignada",
+                                        text = if (accName.isNotBlank()) "$accName ${if (catName.isNotEmpty()) "• $catName" else ""}" else stringResource(R.string.unassigned_account),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = if (accName.isBlank()) MaterialTheme.colorScheme.error else LocalContentColor.current
                                     )

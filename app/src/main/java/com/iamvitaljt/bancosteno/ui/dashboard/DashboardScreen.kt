@@ -12,8 +12,11 @@ import androidx.compose.ui.unit.dp
 import com.iamvitaljt.bancosteno.R
 import com.iamvitaljt.bancosteno.data.model.*
 import com.iamvitaljt.bancosteno.domain.usecase.RataDieConverter
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import com.iamvitaljt.bancosteno.ui.components.PreparingDataDialog
 import com.iamvitaljt.bancosteno.ui.dashboard.tabs.*
 import java.time.LocalDate
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
@@ -28,6 +31,7 @@ fun DashboardScreen(
     filterGroupByMode: String = "type",
     filterIncludeReminders: Boolean = false,
     allowEditReconciled: Boolean = false,
+    onRefreshData: suspend () -> Unit = {},
     onChartIntervalChange: (String) -> Unit,
     onFilterShowClearedChange: (Boolean) -> Unit = {},
     onFilterShowReconciledChange: (Boolean) -> Unit = {},
@@ -69,8 +73,25 @@ fun DashboardScreen(
 
     val pagerState = rememberPagerState(pageCount = { tabKeys.size })
     val coroutineScope = rememberCoroutineScope()
+    var isRefreshing by remember { mutableStateOf(false) }
 
-    Column(modifier = Modifier.fillMaxSize()) {
+    if (isRefreshing) {
+        PreparingDataDialog()
+    }
+
+    PullToRefreshBox(
+        isRefreshing = isRefreshing,
+        onRefresh = {
+            coroutineScope.launch {
+                isRefreshing = true
+                delay(600)
+                onRefreshData()
+                isRefreshing = false
+            }
+        },
+        modifier = Modifier.fillMaxSize()
+    ) {
+        Column(modifier = Modifier.fillMaxSize()) {
         ScrollableTabRow(
             selectedTabIndex = pagerState.currentPage,
             edgePadding = 8.dp
@@ -180,4 +201,5 @@ fun DashboardScreen(
             }
         }
     }
+}
 }

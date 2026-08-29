@@ -160,6 +160,9 @@ object HomeBankXmlParser {
             val unit = el.getAttribute("unit").toIntOrNull() ?: 2
             val next = (if (el.hasAttribute("nextdate")) el.getAttribute("nextdate") else el.getAttribute("next")).toLongOrNull() ?: dateAttr
 
+            val st = el.getAttribute("st").toIntOrNull() ?: 0
+            val wday = el.getAttribute("wday").toIntOrNull() ?: 0
+            val mpos = el.getAttribute("mpos").toIntOrNull() ?: 0
             val wording = el.getAttribute("wording")
             val nameAttr = el.getAttribute("name")
             val name = if (nameAttr.isNotEmpty()) nameAttr else wording
@@ -167,7 +170,7 @@ object HomeBankXmlParser {
             val memo = if (memoAttr.isNotEmpty()) memoAttr else wording
             val tags = el.getAttribute("tags")
 
-            scheduled.add(Scheduled(key, flags, dateAttr, amount, account, dstAccount, payee, category, paymode, limit, every, unit, auto, next, name, memo, tags))
+            scheduled.add(Scheduled(key, flags, dateAttr, amount, account, dstAccount, payee, category, paymode, limit, every, unit, auto, next, st, wday, mpos, name, memo, tags))
         }
 
         return HomeBankData(version, d, properties, currency, accounts, categories, payees, transactions, scheduled)

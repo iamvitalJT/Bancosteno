@@ -19,6 +19,9 @@ data class Scheduled(
     val unit: Int = 2, // 0=Day, 1=Week, 2=Month, 3=Year
     val auto: Int = 0,
     val next: Long = 0,
+    val st: Int = 0,
+    val wday: Int = 0,
+    val mpos: Int = 0,
     val name: String = "",
     val memo: String = "",
     val tags: String = ""

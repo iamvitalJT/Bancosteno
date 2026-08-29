@@ -103,12 +103,16 @@ object HomeBankXmlWriter {
             if (wordingText.isNotEmpty()) sb.append(" wording=\"").append(escapeXml(wordingText)).append("\"")
             val isScheduled = (sch.flags and Scheduled.FLAG_TEMPLATE) == 0
             if (isScheduled) sb.append(" recflg=\"1\"")
+            if (sch.flags != 0) sb.append(" flags=\"").append(sch.flags).append("\"")
+            if (sch.st != 0) sb.append(" st=\"").append(sch.st).append("\"")
             if (sch.next != 0L || sch.date != 0L) {
                 val d = if (sch.next != 0L) sch.next else sch.date
                 sb.append(" nextdate=\"").append(d).append("\"")
             }
             sb.append(" every=\"").append(if (sch.every > 0) sch.every else 1).append("\"")
-            sb.append(" unit=\"").append(if (sch.unit > 0) sch.unit else 2).append("\"")
+            sb.append(" unit=\"").append(if (sch.unit >= 0) sch.unit else 2).append("\"")
+            if (sch.wday != 0) sb.append(" wday=\"").append(sch.wday).append("\"")
+            if (sch.wday != 0) sb.append(" mpos=\"").append(sch.mpos).append("\"")
             if (sch.limit != 0) sb.append(" limit=\"").append(sch.limit).append("\"")
             if (sch.tags.isNotEmpty()) sb.append(" tags=\"").append(escapeXml(sch.tags)).append("\"")
             sb.append("/>\n")

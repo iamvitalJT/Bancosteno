@@ -164,6 +164,79 @@
     <string name="action_post">Asentar</string>
     <string name="overdue_warning">⚠️ PELIGRO: Vencida</string>
     <string name="edit_and_post_title">Editar y Asentar Programada</string>
+    <string name="btn_schedule">Planificar</string>
+    <string name="schedule_modal_title">Planificación, Frecuencia y Ocurrencias</string>
+    <string name="scheduled_add_title">Agregar Transacción Programada / Plantilla</string>
+    <string name="scheduled_edit_title">Editar Transacción Programada / Plantilla</string>
+    <string name="scheduled_active_title">Programada Activada</string>
+    <string name="scheduled_template_title">Convertida en Plantilla</string>
+    <string name="scheduled_active_desc">Se ejecutará en fechas programadas</string>
+    <string name="scheduled_template_desc">Solo servirá como plantilla de transacción</string>
+    <string name="repetition_pattern">Patrón de Repetición</string>
+    <string name="pattern_daily">Diariamente</string>
+    <string name="pattern_weekly">Semanalmente</string>
+    <string name="pattern_monthly">Mensualmente</string>
+    <string name="pattern_yearly">Anualmente</string>
+    <string name="match_rule_label">Coincidir con el:</string>
+    <string name="position_label">Posición</string>
+    <string name="mpos_first">Primer</string>
+    <string name="mpos_second">Segundo</string>
+    <string name="mpos_third">Tercer</string>
+    <string name="mpos_fourth">Cuarto</string>
+    <string name="mpos_last">Último</string>
+    <string name="day_label">Día</string>
+    <string name="wday_day">Día</string>
+    <string name="wday_monday">Lunes</string>
+    <string name="wday_tuesday">Martes</string>
+    <string name="wday_wednesday">Miércoles</string>
+    <string name="wday_thursday">Jueves</string>
+    <string name="wday_friday">Viernes</string>
+    <string name="wday_saturday">Sábado</string>
+    <string name="wday_sunday">Domingo</string>
+    <string name="execution_date_prefix">Fecha de Ejecución: %1$s</string>
+    <string name="occurrence_limit_label">Límite de Ocurrencias / Meses (0 = Sin límite)</string>
+    <string name="duplicate">Duplicar</string>
+    <string name="no_scheduled_registered">No hay transacciones programadas registradas</string>
+    <string name="unassigned_account">Sin cuenta asignada</string>
+
+    <!-- Reports Tab Localization -->
+    <string name="preparing_data_title">Actualizando</string>
+    <string name="preparing_data_message">Estamos preparando todo...</string>
+    <string name="mode_total">Modo Total</string>
+    <string name="mode_time">Modo Tiempo</string>
+    <string name="view_by">Ver por</string>
+    <string name="view_by_category">Categoría</string>
+    <string name="view_by_payee">Beneficiario</string>
+    <string name="view_by_account">Cuenta</string>
+    <string name="view_by_group">Grupo de Cuenta</string>
+    <string name="view_by_tag">Etiqueta</string>
+    <string name="view_by_month">Mes</string>
+    <string name="view_by_year">Año</string>
+    <string name="filter_dimension">Filtrar %1$s</string>
+    <string name="total_global">Total Global</string>
+    <string name="time_interval">Intervalo de Tiempo</string>
+    <string name="interval_month">Mes</string>
+    <string name="interval_year">Año</string>
+    <string name="interval_fortnight">Quincena</string>
+    <string name="interval_quarter">Trimestre</string>
+    <string name="interval_semester">Semestre</string>
+    <string name="interval_week">Semana</string>
+    <string name="interval_day">Día</string>
+    <string name="time_all">Todo el tiempo</string>
+    <string name="custom_range">Rango Personalizado</string>
+    <string name="date_from_prefix">Desde: %1$s</string>
+    <string name="date_to_prefix">Hasta: %1$s</string>
+    <string name="view_list">Ver Lista</string>
+    <string name="view_donut">Ver Dona</string>
+    <string name="view_bar">Ver Barras</string>
+    <string name="uncategorized">Sin Categoría</string>
+    <string name="unassigned_payee">Sin Beneficiario</string>
+    <string name="unassigned_account_alt">Sin Cuenta</string>
+    <string name="unassigned_tags">Sin Etiquetas</string>
+    <string name="general">General</string>
+    <string name="subcategory">Subcategoría</string>
+    <string name="group_prefix">Grupo #%1$d</string>
+    <string name="filter_items">Elementos</string>
 
     <!-- Preferences -->
     <string name="pref_language">Idioma de la Aplicación</string>
@@ -264,6 +337,5 @@
     <string name="filter_case_sensitive">Distingue entre mayúsculas y minúsculas</string>
     <string name="type_expense_transfer">Transferencia de gasto</string>
     <string name="type_income_transfer">Transferencia de ingreso</string>
-    <string name="uncategorized">(Sin categoría)</string>
     <string name="select_date">Seleccionar</string>
 </resources>

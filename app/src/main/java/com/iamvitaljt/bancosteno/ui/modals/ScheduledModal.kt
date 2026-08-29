@@ -65,6 +65,8 @@ fun ScheduledModal(
     var notes by remember { mutableStateOf("") }
     var tags by remember { mutableStateOf("") }
     var scheduledFormDate by remember { mutableStateOf(LocalDate.now()) }
+    var scheduledStatus by remember { mutableStateOf(Transaction.STATUS_NONE) }
+    var scheduledReminderFlag by remember { mutableStateOf(false) }
 
     var showFormDatePicker by remember { mutableStateOf(false) }
 
@@ -81,6 +83,10 @@ fun ScheduledModal(
     var repetitionPattern by remember { mutableStateOf("monthly") } // "daily", "weekly", "monthly", "yearly"
     var nextExecutionDate by remember { mutableStateOf(LocalDate.now()) }
     var planLimit by remember { mutableStateOf("0") }
+
+    var matchRuleEnabled by remember { mutableStateOf(false) }
+    var selectedMpos by remember { mutableStateOf(0) } // 0=Primer, 1=Segundo, 2=Tercer, 3=Cuarto, 4=Último
+    var selectedWday by remember { mutableStateOf(8) } // 8=Día, 1=Lunes..7=Domingo
 
     var showNextDatePicker by remember { mutableStateOf(false) }
 
@@ -109,6 +115,8 @@ fun ScheduledModal(
             notes = ""
             tags = ""
             scheduledFormDate = LocalDate.now()
+            scheduledStatus = Transaction.STATUS_NONE
+            scheduledReminderFlag = false
             showFormDialog = true
         } else {
             selectedItem = sch
@@ -129,6 +137,11 @@ fun ScheduledModal(
             notes = sch.memo
             tags = sch.tags
             scheduledFormDate = if (sch.next != 0L) RataDieConverter.fromRataDie(sch.next) else LocalDate.now()
+            scheduledStatus = sch.st
+            scheduledReminderFlag = (sch.flags and Transaction.FLAG_REMINDER) != 0
+            matchRuleEnabled = sch.wday > 0
+            selectedMpos = sch.mpos
+            selectedWday = if (sch.wday > 0) sch.wday else 8
             showFormDialog = true
         }
     }
@@ -144,6 +157,9 @@ fun ScheduledModal(
             else -> "monthly"
         }
         planLimit = sch.limit.toString()
+        matchRuleEnabled = sch.wday > 0
+        selectedMpos = sch.mpos
+        selectedWday = if (sch.wday > 0) sch.wday else 8
         showPlanDialog = true
     }
 
@@ -187,10 +203,31 @@ fun ScheduledModal(
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Text(
-                            text = if (selectedItem == null) "Agregar Transacción Programada / Plantilla" else "Editar Transacción Programada / Plantilla",
+                            text = if (selectedItem == null) stringResource(R.string.scheduled_add_title) else stringResource(R.string.scheduled_edit_title),
                             fontWeight = FontWeight.Bold,
                             style = MaterialTheme.typography.titleMedium
                         )
+
+                        // Planificar Button at top
+                        OutlinedButton(
+                            onClick = {
+                                val currentItem = selectedItem
+                                if (currentItem != null) {
+                                    openPlanDialog(currentItem)
+                                } else {
+                                    isActiveScheduled = selectedTab == 0
+                                    nextExecutionDate = scheduledFormDate
+                                    repetitionPattern = "monthly"
+                                    planLimit = "0"
+                                    showPlanDialog = true
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Icon(Icons.Default.EditCalendar, contentDescription = null)
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(stringResource(R.string.btn_schedule), fontWeight = FontWeight.Bold)
+                        }
 
                         // Mode: Gasto, Ingreso, or Transferencia
                         Row(modifier = Modifier.fillMaxWidth()) {
@@ -415,6 +452,69 @@ fun ScheduledModal(
                             }
                         }
 
+                        // Status Selector & Bell Alert Toggle
+                        Text(text = stringResource(R.string.status), style = MaterialTheme.typography.labelMedium)
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            SingleChoiceSegmentedButtonRow(modifier = Modifier.weight(1f)) {
+                                SegmentedButton(
+                                    selected = scheduledStatus == Transaction.STATUS_NONE,
+                                    onClick = { scheduledStatus = Transaction.STATUS_NONE },
+                                    shape = SegmentedButtonDefaults.itemShape(index = 0, count = 4),
+                                    icon = {}
+                                ) {
+                                    Text("[ ]")
+                                }
+                                SegmentedButton(
+                                    selected = scheduledStatus == Transaction.STATUS_CLEARED,
+                                    onClick = { scheduledStatus = Transaction.STATUS_CLEARED },
+                                    shape = SegmentedButtonDefaults.itemShape(index = 1, count = 4),
+                                    icon = {}
+                                ) {
+                                    Icon(Icons.Default.MoreHoriz, contentDescription = stringResource(R.string.status_cleared))
+                                }
+                                SegmentedButton(
+                                    selected = scheduledStatus == Transaction.STATUS_RECONCILED,
+                                    onClick = { scheduledStatus = Transaction.STATUS_RECONCILED },
+                                    shape = SegmentedButtonDefaults.itemShape(index = 2, count = 4),
+                                    icon = {}
+                                ) {
+                                    Icon(
+                                        Icons.Default.CheckCircle,
+                                        contentDescription = stringResource(R.string.status_reconciled),
+                                        tint = if (scheduledStatus == Transaction.STATUS_RECONCILED) Color(0xFF4CAF50) else LocalContentColor.current
+                                    )
+                                }
+                                SegmentedButton(
+                                    selected = scheduledStatus == Transaction.STATUS_VOID,
+                                    onClick = { scheduledStatus = Transaction.STATUS_VOID },
+                                    shape = SegmentedButtonDefaults.itemShape(index = 3, count = 4),
+                                    icon = {}
+                                ) {
+                                    Icon(Icons.Default.Block, contentDescription = stringResource(R.string.status_void))
+                                }
+                            }
+
+                            Spacer(modifier = Modifier.width(4.dp))
+
+                            FilledIconToggleButton(
+                                checked = scheduledReminderFlag,
+                                onCheckedChange = { scheduledReminderFlag = it },
+                                colors = IconButtonDefaults.filledIconToggleButtonColors(
+                                    checkedContainerColor = Color(0xFFFFC107),
+                                    checkedContentColor = Color.Black
+                                )
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Notifications,
+                                    contentDescription = stringResource(R.string.reminder)
+                                )
+                            }
+                        }
+
                         // Notes & Tags
                         OutlinedTextField(
                             value = notes,
@@ -444,11 +544,22 @@ fun ScheduledModal(
                                     val amt = if (transactionType == "income") parsedAmt else -parsedAmt
                                     val catId = categories.find { it.getFormattedName(categories).equals(categoryText.trim(), ignoreCase = true) || it.name.equals(categoryText.trim(), ignoreCase = true) }?.key ?: 0
                                     val payeeId = payees.find { it.name.equals(payeeText.trim(), ignoreCase = true) }?.key ?: 0
-                                    val dateRata = RataDieConverter.toRataDie(scheduledFormDate)
+                                    val (everyVal, unitVal) = when (repetitionPattern) {
+                                        "daily" -> 1 to Scheduled.UNIT_DAY
+                                        "weekly" -> 7 to Scheduled.UNIT_WEEK
+                                        "yearly" -> 1 to Scheduled.UNIT_YEAR
+                                        else -> 1 to Scheduled.UNIT_MONTH
+                                    }
+                                    val dateRata = RataDieConverter.toRataDie(nextExecutionDate)
+                                    val tplFlag = if (!isActiveScheduled || selectedTab == 1) Scheduled.FLAG_TEMPLATE else 0
+                                    val remFlag = if (scheduledReminderFlag) Transaction.FLAG_REMINDER else 0
+
+                                    val finalWday = if (repetitionPattern == "monthly" && matchRuleEnabled) selectedWday else 0
+                                    val finalMpos = if (repetitionPattern == "monthly" && matchRuleEnabled) selectedMpos else 0
 
                                     val itemToSave = Scheduled(
                                         key = selectedItem?.key ?: 0,
-                                        flags = if (selectedTab == 1) Scheduled.FLAG_TEMPLATE else 0,
+                                        flags = tplFlag or remFlag,
                                         date = dateRata,
                                         next = dateRata,
                                         amount = amt,
@@ -457,134 +568,19 @@ fun ScheduledModal(
                                         category = catId,
                                         payee = payeeId,
                                         paymode = if (isTransfer) Transaction.PAYMODE_INTERNAL_TRANSFER else selectedPaymode,
+                                        every = everyVal,
+                                        unit = unitVal,
+                                        limit = planLimit.toIntOrNull() ?: 0,
+                                        auto = if (isActiveScheduled) 1 else 0,
+                                        st = scheduledStatus,
+                                        wday = finalWday,
+                                        mpos = finalMpos,
                                         name = name.trim(),
                                         memo = notes.trim(),
                                         tags = tags.trim()
                                     )
                                     onSaveScheduled(itemToSave)
                                     showFormDialog = false
-                                    selectedItem = null
-                                }
-                            ) {
-                                Text(stringResource(R.string.save))
-                            }
-                        }
-                    }
-                } else if (showPlanDialog && selectedItem != null) {
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Text(
-                            text = "Planificación, Frecuencia y Ocurrencias",
-                            fontWeight = FontWeight.Bold,
-                            style = MaterialTheme.typography.titleMedium
-                        )
-
-                        // Switch: Activar (Programada) / Desactivar (Plantilla)
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Column {
-                                Text(text = if (isActiveScheduled) "Programada Activada" else "Convertida en Plantilla", fontWeight = FontWeight.Bold)
-                                Text(
-                                    text = if (isActiveScheduled) "Se ejecutará en fechas programadas" else "Solo servirá como plantilla de transacción",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                            Switch(
-                                checked = isActiveScheduled,
-                                onCheckedChange = { isActiveScheduled = it }
-                            )
-                        }
-
-                        if (isActiveScheduled) {
-                            // Pattern Dropdown
-                            var expandedPattern by remember { mutableStateOf(false) }
-                            val patternLabels = mapOf(
-                                "daily" to "Diariamente",
-                                "weekly" to "Semanalmente",
-                                "monthly" to "Mensualmente",
-                                "yearly" to "Anualmente"
-                            )
-
-                            ExposedDropdownMenuBox(
-                                expanded = expandedPattern,
-                                onExpandedChange = { expandedPattern = !expandedPattern }
-                            ) {
-                                OutlinedTextField(
-                                    value = patternLabels[repetitionPattern] ?: "Mensualmente",
-                                    onValueChange = {},
-                                    readOnly = true,
-                                    label = { Text("Patrón de Repetición") },
-                                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedPattern) },
-                                    modifier = Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
-                                )
-                                ExposedDropdownMenu(
-                                    expanded = expandedPattern,
-                                    onDismissRequest = { expandedPattern = false }
-                                ) {
-                                    patternLabels.forEach { (patKey, patLbl) ->
-                                        DropdownMenuItem(
-                                            text = { Text(patLbl) },
-                                            onClick = { repetitionPattern = patKey; expandedPattern = false }
-                                        )
-                                    }
-                                }
-                            }
-
-                            // Next Date Selection with DatePicker
-                            OutlinedButton(
-                                onClick = { showNextDatePicker = true },
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Icon(Icons.Default.CalendarMonth, contentDescription = null)
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text("Fecha de Ejecución: ${nextExecutionDate.format(DateTimeFormatter.ISO_LOCAL_DATE)}")
-                            }
-
-                            OutlinedTextField(
-                                value = planLimit,
-                                onValueChange = { planLimit = it },
-                                label = { Text("Límite de Ocurrencias / Meses (0 = Sin límite)") },
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                        }
-
-                        Row(
-                            horizontalArrangement = Arrangement.End,
-                            modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
-                        ) {
-                            TextButton(onClick = { showPlanDialog = false }) {
-                                Text(stringResource(R.string.cancel))
-                            }
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Button(
-                                onClick = {
-                                    val (everyVal, unitVal) = when (repetitionPattern) {
-                                        "daily" -> 1 to 1
-                                        "weekly" -> 7 to 1
-                                        "yearly" -> 1 to 3
-                                        else -> 1 to 2
-                                    }
-                                    val flags = if (isActiveScheduled) 0 else Scheduled.FLAG_TEMPLATE
-                                    val nextRata = RataDieConverter.toRataDie(nextExecutionDate)
-
-                                    val updated = selectedItem!!.copy(
-                                        flags = flags,
-                                        every = everyVal,
-                                        unit = unitVal,
-                                        limit = planLimit.toIntOrNull() ?: 0,
-                                        auto = if (isActiveScheduled) 1 else 0,
-                                        next = nextRata,
-                                        date = nextRata
-                                    )
-                                    onSaveScheduled(updated)
-                                    showPlanDialog = false
                                     selectedItem = null
                                 }
                             ) {
@@ -625,15 +621,16 @@ fun ScheduledModal(
                             ) {
                                 Icon(Icons.Default.Edit, contentDescription = stringResource(R.string.edit))
                             }
+                            val duplicateLabel = stringResource(R.string.duplicate)
                             IconButton(
                                 enabled = selectedItem != null,
                                 onClick = {
                                     selectedItem?.let {
-                                        onSaveScheduled(it.copy(key = 0, name = "${it.name} (Copia)"))
+                                        onSaveScheduled(it.copy(key = 0, name = "${it.name} ($duplicateLabel)"))
                                     }
                                 }
                             ) {
-                                Icon(Icons.Default.ContentCopy, contentDescription = "Duplicar")
+                                Icon(Icons.Default.ContentCopy, contentDescription = duplicateLabel)
                             }
                             IconButton(
                                 enabled = selectedItem != null,
@@ -652,7 +649,7 @@ fun ScheduledModal(
                                 enabled = selectedItem != null,
                                 onClick = { selectedItem?.let { openPlanDialog(it) } }
                             ) {
-                                Text("Planificar")
+                                Text(stringResource(R.string.btn_schedule))
                             }
                         }
 
@@ -748,11 +745,248 @@ fun ScheduledModal(
             }
         },
         confirmButton = {
-            if (!showFormDialog && !showPlanDialog) {
+            if (!showFormDialog) {
                 TextButton(onClick = onDismiss) {
                     Text(stringResource(R.string.close))
                 }
             }
         }
     )
+
+    if (showPlanDialog) {
+        AlertDialog(
+            properties = DialogProperties(dismissOnClickOutside = false, dismissOnBackPress = true),
+            onDismissRequest = { showPlanDialog = false },
+            title = {
+                Text(
+                    text = stringResource(R.string.schedule_modal_title),
+                    fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.titleMedium
+                )
+            },
+            text = {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    // Switch: Activar (Programada) / Desactivar (Plantilla)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column {
+                            Text(text = if (isActiveScheduled) stringResource(R.string.scheduled_active_title) else stringResource(R.string.scheduled_template_title), fontWeight = FontWeight.Bold)
+                            Text(
+                                text = if (isActiveScheduled) stringResource(R.string.scheduled_active_desc) else stringResource(R.string.scheduled_template_desc),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Switch(
+                            checked = isActiveScheduled,
+                            onCheckedChange = { isActiveScheduled = it }
+                        )
+                    }
+
+                    if (isActiveScheduled) {
+                        // Pattern Dropdown
+                        var expandedPattern by remember { mutableStateOf(false) }
+                        val patternLabels = mapOf(
+                            "daily" to stringResource(R.string.pattern_daily),
+                            "weekly" to stringResource(R.string.pattern_weekly),
+                            "monthly" to stringResource(R.string.pattern_monthly),
+                            "yearly" to stringResource(R.string.pattern_yearly)
+                        )
+
+                        ExposedDropdownMenuBox(
+                            expanded = expandedPattern,
+                            onExpandedChange = { expandedPattern = !expandedPattern }
+                        ) {
+                            OutlinedTextField(
+                                value = patternLabels[repetitionPattern] ?: stringResource(R.string.pattern_monthly),
+                                onValueChange = {},
+                                readOnly = true,
+                                label = { Text(stringResource(R.string.repetition_pattern)) },
+                                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedPattern) },
+                                modifier = Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
+                            )
+                            ExposedDropdownMenu(
+                                expanded = expandedPattern,
+                                onDismissRequest = { expandedPattern = false }
+                            ) {
+                                patternLabels.forEach { (patKey, patLbl) ->
+                                    DropdownMenuItem(
+                                        text = { Text(patLbl) },
+                                        onClick = { repetitionPattern = patKey; expandedPattern = false }
+                                    )
+                                }
+                            }
+                        }
+
+                        // Next Date Selection with DatePicker
+                        OutlinedButton(
+                            onClick = { showNextDatePicker = true },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Icon(Icons.Default.CalendarMonth, contentDescription = null)
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(stringResource(R.string.execution_date_prefix, nextExecutionDate.format(DateTimeFormatter.ISO_LOCAL_DATE)))
+                        }
+
+                        // Limit of Occurrences / Months
+                        OutlinedTextField(
+                            value = planLimit,
+                            onValueChange = { planLimit = it },
+                            label = { Text(stringResource(R.string.occurrence_limit_label)) },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+
+                        // Coincidir con el: (Match Rule - Below Limit of Occurrences)
+                        if (repetitionPattern == "monthly") {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Checkbox(
+                                    checked = matchRuleEnabled,
+                                    onCheckedChange = { matchRuleEnabled = it }
+                                )
+                                Text(
+                                    text = stringResource(R.string.match_rule_label),
+                                    fontWeight = FontWeight.SemiBold,
+                                    style = MaterialTheme.typography.bodyMedium
+                                )
+                            }
+
+                            if (matchRuleEnabled) {
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    // Selector 1: Posición / mpos
+                                    var expandedMpos by remember { mutableStateOf(false) }
+                                    val mposLabels = mapOf(
+                                        0 to stringResource(R.string.mpos_first),
+                                        1 to stringResource(R.string.mpos_second),
+                                        2 to stringResource(R.string.mpos_third),
+                                        3 to stringResource(R.string.mpos_fourth),
+                                        4 to stringResource(R.string.mpos_last)
+                                    )
+
+                                    ExposedDropdownMenuBox(
+                                        expanded = expandedMpos,
+                                        onExpandedChange = { expandedMpos = !expandedMpos },
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        OutlinedTextField(
+                                            value = mposLabels[selectedMpos] ?: stringResource(R.string.mpos_first),
+                                            onValueChange = {},
+                                            readOnly = true,
+                                            label = { Text(stringResource(R.string.position_label)) },
+                                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedMpos) },
+                                            modifier = Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
+                                        )
+                                        ExposedDropdownMenu(
+                                            expanded = expandedMpos,
+                                            onDismissRequest = { expandedMpos = false }
+                                        ) {
+                                            mposLabels.forEach { (mposKey, mposLbl) ->
+                                                DropdownMenuItem(
+                                                    text = { Text(mposLbl) },
+                                                    onClick = { selectedMpos = mposKey; expandedMpos = false }
+                                                )
+                                            }
+                                        }
+                                    }
+
+                                    // Selector 2: Día objetivo / wday
+                                    var expandedWday by remember { mutableStateOf(false) }
+                                    val wdayLabels = mapOf(
+                                        8 to stringResource(R.string.wday_day),
+                                        1 to stringResource(R.string.wday_monday),
+                                        2 to stringResource(R.string.wday_tuesday),
+                                        3 to stringResource(R.string.wday_wednesday),
+                                        4 to stringResource(R.string.wday_thursday),
+                                        5 to stringResource(R.string.wday_friday),
+                                        6 to stringResource(R.string.wday_saturday),
+                                        7 to stringResource(R.string.wday_sunday)
+                                    )
+
+                                    ExposedDropdownMenuBox(
+                                        expanded = expandedWday,
+                                        onExpandedChange = { expandedWday = !expandedWday },
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        OutlinedTextField(
+                                            value = wdayLabels[selectedWday] ?: stringResource(R.string.wday_day),
+                                            onValueChange = {},
+                                            readOnly = true,
+                                            label = { Text(stringResource(R.string.day_label)) },
+                                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedWday) },
+                                            modifier = Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
+                                        )
+                                        ExposedDropdownMenu(
+                                            expanded = expandedWday,
+                                            onDismissRequest = { expandedWday = false }
+                                        ) {
+                                            wdayLabels.forEach { (wdayKey, wdayLbl) ->
+                                                DropdownMenuItem(
+                                                    text = { Text(wdayLbl) },
+                                                    onClick = { selectedWday = wdayKey; expandedWday = false }
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val currentItem = selectedItem
+                        if (currentItem != null && !showFormDialog) {
+                            val (everyVal, unitVal) = when (repetitionPattern) {
+                                "daily" -> 1 to Scheduled.UNIT_DAY
+                                "weekly" -> 7 to Scheduled.UNIT_WEEK
+                                "yearly" -> 1 to Scheduled.UNIT_YEAR
+                                else -> 1 to Scheduled.UNIT_MONTH
+                            }
+                            val flags = if (isActiveScheduled) 0 else Scheduled.FLAG_TEMPLATE
+                            val nextRata = RataDieConverter.toRataDie(nextExecutionDate)
+
+                            val finalWday = if (repetitionPattern == "monthly" && matchRuleEnabled) selectedWday else 0
+                            val finalMpos = if (repetitionPattern == "monthly" && matchRuleEnabled) selectedMpos else 0
+
+                            val updated = currentItem.copy(
+                                flags = flags,
+                                every = everyVal,
+                                unit = unitVal,
+                                limit = planLimit.toIntOrNull() ?: 0,
+                                auto = if (isActiveScheduled) 1 else 0,
+                                wday = finalWday,
+                                mpos = finalMpos,
+                                next = nextRata,
+                                date = nextRata
+                            )
+                            onSaveScheduled(updated)
+                            selectedItem = null
+                        }
+                        showPlanDialog = false
+                    }
+                ) {
+                    Text(stringResource(R.string.accept))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showPlanDialog = false }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            }
+        )
+    }
 }

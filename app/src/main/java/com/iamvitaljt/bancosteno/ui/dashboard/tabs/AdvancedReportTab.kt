@@ -441,7 +441,7 @@ fun AdvancedReportTab(
                         shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
                         icon = {}
                     ) {
-                        Text("Modo Total")
+                        Text(stringResource(R.string.mode_total))
                     }
                     SegmentedButton(
                         selected = mode == "tiempo",
@@ -449,20 +449,20 @@ fun AdvancedReportTab(
                         shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
                         icon = {}
                     ) {
-                        Text("Modo Tiempo")
+                        Text(stringResource(R.string.mode_time))
                     }
                 }
 
                 // View By Dimension Selector Dropdown
                 var expandedViewBy by remember { mutableStateOf(false) }
                 val viewByLabels = mapOf(
-                    "category" to "Categoría",
-                    "payee" to "Beneficiario",
-                    "account" to "Cuenta",
-                    "group" to "Grupo de Cuenta",
-                    "tag" to "Etiqueta",
-                    "month" to "Mes",
-                    "year" to "Año"
+                    "category" to stringResource(R.string.view_by_category),
+                    "payee" to stringResource(R.string.view_by_payee),
+                    "account" to stringResource(R.string.view_by_account),
+                    "group" to stringResource(R.string.view_by_group),
+                    "tag" to stringResource(R.string.view_by_tag),
+                    "month" to stringResource(R.string.view_by_month),
+                    "year" to stringResource(R.string.view_by_year)
                 )
 
                 Row(
@@ -476,10 +476,10 @@ fun AdvancedReportTab(
                         modifier = Modifier.weight(1f)
                     ) {
                         OutlinedTextField(
-                            value = viewByLabels[viewBy] ?: "Categoría",
+                            value = viewByLabels[viewBy] ?: stringResource(R.string.view_by_category),
                             onValueChange = {},
                             readOnly = true,
-                            label = { Text("Ver por") },
+                            label = { Text(stringResource(R.string.view_by)) },
                             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedViewBy) },
                             modifier = Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
                         )
@@ -505,7 +505,7 @@ fun AdvancedReportTab(
                             Icon(Icons.Default.FilterList, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(4.dp))
                             val dimName = viewByLabels[viewBy] ?: ""
-                            Text("Filtrar $dimName", style = MaterialTheme.typography.labelMedium)
+                            Text(stringResource(R.string.filter_dimension, dimName), style = MaterialTheme.typography.labelMedium)
                         }
                     }
                 }
@@ -526,20 +526,20 @@ fun AdvancedReportTab(
                         FilterChip(
                             selected = typeFilter == "total",
                             onClick = { typeFilter = "total" },
-                            label = { Text("Total Global") }
+                            label = { Text(stringResource(R.string.total_global)) }
                         )
                     }
                 } else {
                     // Modo Tiempo: Interval Selector
                     var expandedInterval by remember { mutableStateOf(false) }
                     val intervalLabels = mapOf(
-                        "month" to "Mes",
-                        "year" to "Año",
-                        "fortnight" to "Quincena",
-                        "quarter" to "Trimestre",
-                        "semester" to "Semestre",
-                        "week" to "Semana",
-                        "day" to "Día"
+                        "month" to stringResource(R.string.interval_month),
+                        "year" to stringResource(R.string.interval_year),
+                        "fortnight" to stringResource(R.string.interval_fortnight),
+                        "quarter" to stringResource(R.string.interval_quarter),
+                        "semester" to stringResource(R.string.interval_semester),
+                        "week" to stringResource(R.string.interval_week),
+                        "day" to stringResource(R.string.interval_day)
                     )
 
                     ExposedDropdownMenuBox(
@@ -547,10 +547,10 @@ fun AdvancedReportTab(
                         onExpandedChange = { expandedInterval = !expandedInterval }
                     ) {
                         OutlinedTextField(
-                            value = intervalLabels[timeInterval] ?: "Mes",
+                            value = intervalLabels[timeInterval] ?: stringResource(R.string.interval_month),
                             onValueChange = {},
                             readOnly = true,
-                            label = { Text("Intervalo de Tiempo") },
+                            label = { Text(stringResource(R.string.time_interval)) },
                             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedInterval) },
                             modifier = Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
                         )
@@ -573,13 +573,13 @@ fun AdvancedReportTab(
                     FilterChip(
                         selected = dateFilterMode == "all",
                         onClick = { dateFilterMode = "all" },
-                        label = { Text("Todo el tiempo") }
+                        label = { Text(stringResource(R.string.time_all)) }
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     FilterChip(
                         selected = dateFilterMode == "custom",
                         onClick = { dateFilterMode = "custom" },
-                        label = { Text("Rango Personalizado") }
+                        label = { Text(stringResource(R.string.custom_range)) }
                     )
                 }
 
@@ -594,7 +594,7 @@ fun AdvancedReportTab(
                         ) {
                             Icon(Icons.Default.CalendarMonth, contentDescription = null)
                             Spacer(modifier = Modifier.width(4.dp))
-                            Text("Desde: ${fromDate.format(DateTimeFormatter.ISO_LOCAL_DATE)}")
+                            Text(stringResource(R.string.date_from_prefix, fromDate.format(DateTimeFormatter.ISO_LOCAL_DATE)))
                         }
                         OutlinedButton(
                             onClick = { showToDatePicker = true },
@@ -602,12 +602,12 @@ fun AdvancedReportTab(
                         ) {
                             Icon(Icons.Default.CalendarMonth, contentDescription = null)
                             Spacer(modifier = Modifier.width(4.dp))
-                            Text("Hasta: ${toDate.format(DateTimeFormatter.ISO_LOCAL_DATE)}")
+                            Text(stringResource(R.string.date_to_prefix, toDate.format(DateTimeFormatter.ISO_LOCAL_DATE)))
                         }
                     }
                 }
 
-                // Display Mode Segmented Buttons: Lista, Dona, Barras (Cleaned layout - icon = {} prevents text/icon collision)
+                // Display Mode Segmented Buttons: Lista, Dona, Barras
                 SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
                     SegmentedButton(
                         selected = displayMode == "list",
@@ -618,7 +618,7 @@ fun AdvancedReportTab(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.AutoMirrored.Filled.List, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(4.dp))
-                            Text("Ver Lista", style = MaterialTheme.typography.labelSmall)
+                            Text(stringResource(R.string.view_list), style = MaterialTheme.typography.labelSmall)
                         }
                     }
                     SegmentedButton(
@@ -630,7 +630,7 @@ fun AdvancedReportTab(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Default.PieChart, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(4.dp))
-                            Text("Ver Dona", style = MaterialTheme.typography.labelSmall)
+                            Text(stringResource(R.string.view_donut), style = MaterialTheme.typography.labelSmall)
                         }
                     }
                     SegmentedButton(
@@ -642,7 +642,7 @@ fun AdvancedReportTab(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Default.BarChart, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(4.dp))
-                            Text("Ver Barras", style = MaterialTheme.typography.labelSmall)
+                            Text(stringResource(R.string.view_bar), style = MaterialTheme.typography.labelSmall)
                         }
                     }
                 }
@@ -701,7 +701,7 @@ fun AdvancedReportTab(
                     }
 
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(text = "Total Global", style = MaterialTheme.typography.labelSmall)
+                        Text(text = stringResource(R.string.total_global), style = MaterialTheme.typography.labelSmall)
                         Text(
                             text = CurrencyFormatter.format(grandTotalSum, currency),
                             style = MaterialTheme.typography.titleMedium,

@@ -132,16 +132,17 @@ fun AddEditTransactionModal(
         payeeText = payees.find { it.key == sch.payee }?.name ?: ""
         categoryText = categories.find { it.key == sch.category }?.getFormattedName(categories) ?: ""
         selectedPaymode = sch.paymode
+        status = sch.st
+        reminderFlag = (sch.flags and Transaction.FLAG_REMINDER) != 0
         notes = sch.memo
         tags = sch.tags
         selectedTab = if (sch.dst_account != 0 || sch.paymode == Transaction.PAYMODE_INTERNAL_TRANSFER) 2 else (if (sch.amount > 0) 1 else 0)
     }
 
-    val isReconciledLocked = !allowEditReconciled && editingTransaction?.st == Transaction.STATUS_RECONCILED && editingTransaction.key != 0
-    val isFormValid = amountText.isNotBlank() && selectedAccountId != 0 && !isReconciledLocked
+    val isFormValid = amountText.isNotBlank() && selectedAccountId != 0
 
     fun save(keepOpen: Boolean) {
-        if (!isFormValid || isReconciledLocked) return
+        if (!isFormValid) return
 
         val rataDieDate = RataDieConverter.toRataDie(selectedDate)
         val rawAmount = amountText.toDoubleOrNull() ?: 0.0
@@ -381,27 +382,6 @@ fun AddEditTransactionModal(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                if (isReconciledLocked) {
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(10.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(Icons.Default.Lock, contentDescription = null, tint = MaterialTheme.colorScheme.error)
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = "Transacción Conciliada - No se permite su edición",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onErrorContainer,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                    }
-                }
-
                 // Tab selector: Expense, Income, Transfer
                 PrimaryTabRow(selectedTabIndex = selectedTab) {
                     Tab(
@@ -667,11 +647,13 @@ fun AddEditTransactionModal(
         },
         confirmButton = {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(
-                    enabled = isFormValid,
-                    onClick = { save(keepOpen = true) }
-                ) {
-                    Text(stringResource(R.string.save_and_keep))
+                if (editingTransaction == null) {
+                    OutlinedButton(
+                        enabled = isFormValid,
+                        onClick = { save(keepOpen = true) }
+                    ) {
+                        Text(stringResource(R.string.save_and_keep))
+                    }
                 }
                 Button(
                     enabled = isFormValid,

@@ -98,6 +98,7 @@ fun PreferencesModal(
         "accounts" to stringResource(R.string.tab_accounts),
         "total_chart" to stringResource(R.string.tab_total_chart),
         "report" to stringResource(R.string.tab_report),
+        "report_advanced" to stringResource(R.string.tab_report_advanced),
         "scheduled" to stringResource(R.string.tab_scheduled),
         "future" to stringResource(R.string.tab_future),
         "reminders" to stringResource(R.string.tab_reminders)

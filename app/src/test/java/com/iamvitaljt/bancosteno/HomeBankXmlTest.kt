@@ -146,4 +146,66 @@ class HomeBankXmlTest {
             }
         }
     }
+
+    @Test
+    fun testStatusAndReminderPersistenceForTransactionsAndScheduled() {
+        val favXml = """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <homebank v="1.3" d="050000">
+              <fav key="1" amount="-150.00" paymode="1" st="2" flags="32" wording="Subscripción" recflg="1" nextdate="739850" every="1" unit="2"/>
+            </homebank>
+        """.trimIndent()
+
+        val parsedData = HomeBankXmlParser.parse(ByteArrayInputStream(favXml.toByteArray(Charsets.UTF_8)))
+        assertEquals(1, parsedData.scheduled.size)
+        val sch = parsedData.scheduled[0]
+        assertEquals(2, sch.st)
+        assertEquals(32, sch.flags and 32)
+
+        val outputStream = ByteArrayOutputStream()
+        HomeBankXmlWriter.write(parsedData, outputStream)
+        val generatedXml = outputStream.toString("UTF-8")
+
+        assertTrue(generatedXml.contains("st=\"2\""))
+        assertTrue(generatedXml.contains("flags=\"32\""))
+    }
+
+    @Test
+    fun testMatchRuleNextDateCalculationAndXmlRoundTrip() {
+        val repo = com.iamvitaljt.bancosteno.data.repository.HomeBankRepository()
+
+        // 1. Last + Day (wday=8, mpos=4) from Jan 15 -> Feb (Leap year 2028: Feb 29)
+        val jan15_2028 = java.time.LocalDate.of(2028, 1, 15)
+        val nextDateFebLeap = repo.computeNextMatchDate(jan15_2028, 1, 8, 4)
+        assertEquals(java.time.LocalDate.of(2028, 2, 29), nextDateFebLeap)
+
+        // 2. Last + Day from Jan 15 -> Feb (Non-leap year 2027: Feb 28)
+        val jan15_2027 = java.time.LocalDate.of(2027, 1, 15)
+        val nextDateFebNonLeap = repo.computeNextMatchDate(jan15_2027, 1, 8, 4)
+        assertEquals(java.time.LocalDate.of(2027, 2, 28), nextDateFebNonLeap)
+
+        // 3. First + Friday (wday=5, mpos=0) in March 2026 -> First Friday of April 2026 (April 3, 2026)
+        val mar15_2026 = java.time.LocalDate.of(2026, 3, 15)
+        val firstFridayApril = repo.computeNextMatchDate(mar15_2026, 1, 5, 0)
+        assertEquals(java.time.LocalDate.of(2026, 4, 3), firstFridayApril)
+
+        // 4. Test XML Parsing and Writing for wday and mpos
+        val favXml = """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <homebank v="1.3" d="050000">
+              <fav key="1" amount="-100.00" unit="2" every="1" wday="8" mpos="4" wording="Servicio" recflg="1"/>
+            </homebank>
+        """.trimIndent()
+
+        val parsed = HomeBankXmlParser.parse(ByteArrayInputStream(favXml.toByteArray(Charsets.UTF_8)))
+        val sch = parsed.scheduled[0]
+        assertEquals(8, sch.wday)
+        assertEquals(4, sch.mpos)
+
+        val outputStream = ByteArrayOutputStream()
+        HomeBankXmlWriter.write(parsed, outputStream)
+        val generatedXml = outputStream.toString("UTF-8")
+        assertTrue(generatedXml.contains("wday=\"8\""))
+        assertTrue(generatedXml.contains("mpos=\"4\""))
+    }
 }
