@@ -27,7 +27,7 @@ fun CategoryFilterSection(
     val expandedParents = remember { mutableStateMapOf<Int, Boolean>() }
 
     val parentCategories = remember(categories) {
-        categories.filter { it.parent == 0 }
+        categories.filter { it.parent == 0 }.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name })
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -89,7 +89,9 @@ fun CategoryFilterSection(
 
                 // Parent categories with tree toggle (>)
                 items(parentCategories) { parentCat ->
-                    val subCats = categories.filter { it.parent == parentCat.key }
+                    val subCats = remember(categories, parentCat) {
+                        categories.filter { it.parent == parentCat.key }.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name })
+                    }
                     val isParentExpanded = expandedParents[parentCat.key] == true
                     val isParentChecked = state.selectedCategoryIds.contains(parentCat.key)
 

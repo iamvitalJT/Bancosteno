@@ -12,12 +12,12 @@
         android:roundIcon="@mipmap/dinero_logo_foreground"
         android:label="@string/app_name"
         android:supportsRtl="true"
-        android:theme="@style/Theme.HomeBank2">
+        android:theme="@style/Theme.Bancosteno">
         <activity
             android:name=".MainActivity"
             android:exported="true"
             android:label="@string/app_name"
-            android:theme="@style/Theme.HomeBank2">
+            android:theme="@style/Theme.Bancosteno">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
 

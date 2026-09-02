@@ -82,7 +82,7 @@ fun CategoryModal(
     AlertDialog(
         properties = DialogProperties(dismissOnClickOutside = false, dismissOnBackPress = true),
         onDismissRequest = onDismiss,
-        modifier = Modifier.fillMaxWidth().fillMaxHeight(0.85f),
+        modifier = Modifier.fillMaxWidth(),
         title = {
             Text(
                 text = stringResource(R.string.categories_title),
@@ -260,7 +260,10 @@ fun CategoryModal(
                             )
 
                             var expandedTarget by remember { mutableStateOf(false) }
-                            val validTargets = categories.filter { it.key != selectedCategory!!.key }
+                            val validTargets = remember(categories, selectedCategory) {
+                                categories.filter { it.key != selectedCategory!!.key }
+                                    .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.getFormattedName(categories) })
+                            }
 
                             ExposedDropdownMenuBox(
                                 expanded = expandedTarget,
@@ -422,7 +425,10 @@ fun CategoryModal(
                         Spacer(modifier = Modifier.height(4.dp))
 
                         // Expandable Tree View for Categories
-                        LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        LazyColumn(
+                            modifier = Modifier.fillMaxWidth().weight(1f, fill = false),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
                             items(rootCategories) { parentCat ->
                                 val children = remember(categories, parentCat, sortMode) {
                                     val sub = categories.filter { it.parent == parentCat.key }

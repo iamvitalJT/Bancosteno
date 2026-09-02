@@ -477,6 +477,8 @@ fun ScheduledTab(
                             Spacer(modifier = Modifier.height(10.dp))
 
                             // 3 Action Buttons Row: Omitir, Editar y Asentar, Asentar
+                            val customBorder = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -485,6 +487,7 @@ fun ScheduledTab(
                                 OutlinedButton(
                                     onClick = { onSkipScheduled(sch) },
                                     modifier = Modifier.weight(1f),
+                                    border = customBorder,
                                     contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp)
                                 ) {
                                     Icon(Icons.Default.SkipNext, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -496,6 +499,7 @@ fun ScheduledTab(
                                 OutlinedButton(
                                     onClick = { openEditAndPostModal(sch) },
                                     modifier = Modifier.weight(1.2f),
+                                    border = customBorder,
                                     contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp)
                                 ) {
                                     Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -513,6 +517,7 @@ fun ScheduledTab(
                                         }
                                     },
                                     modifier = Modifier.weight(1f),
+                                    border = customBorder,
                                     contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp)
                                 ) {
                                     Icon(Icons.Default.CheckCircle, contentDescription = null, modifier = Modifier.size(16.dp))

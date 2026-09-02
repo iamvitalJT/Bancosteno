@@ -6,6 +6,8 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -317,72 +319,13 @@ fun ReportTab(
             },
             text = {
                 Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 480.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    // Checkbox 1: Visualizar Liquidados
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Checkbox(
-                            checked = showCleared,
-                            onCheckedChange = onShowClearedChange
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(text = stringResource(R.string.filter_show_cleared))
-                    }
-
-                    // Checkbox 2: Visualizar Conciliados
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Checkbox(
-                            checked = showReconciled,
-                            onCheckedChange = onShowReconciledChange
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(text = stringResource(R.string.filter_show_reconciled))
-                    }
-
-                    // Checkbox 3: Visualizar Hoy
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Checkbox(
-                            checked = showToday,
-                            onCheckedChange = onShowTodayChange
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(text = stringResource(R.string.filter_show_today))
-                    }
-
-                    HorizontalDivider()
-
-                    // Checkbox 4: Incluir Recordar 🔔
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Checkbox(
-                            checked = includeReminders,
-                            onCheckedChange = onIncludeRemindersChange
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Icon(
-                            imageVector = Icons.Default.Notifications,
-                            contentDescription = null,
-                            tint = Color(0xFFFFC107)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(text = stringResource(R.string.filter_include_reminders))
-                    }
-
-                    HorizontalDivider()
-
-                    // Radio Group: Visualizar general:
+                    // 1. Radio Group: Visualizar Total general:
                     Text(
                         text = stringResource(R.string.filter_view_general),
                         style = MaterialTheme.typography.titleMedium,
@@ -433,7 +376,28 @@ fun ReportTab(
 
                     HorizontalDivider()
 
-                    // Radio Group: Ordenar por:
+                    // 2. Checkbox: Incluir Recordar 🔔
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Checkbox(
+                            checked = includeReminders,
+                            onCheckedChange = onIncludeRemindersChange
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Icon(
+                            imageVector = Icons.Default.Notifications,
+                            contentDescription = null,
+                            tint = Color(0xFFFFC107)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(text = stringResource(R.string.filter_include_reminders))
+                    }
+
+                    HorizontalDivider()
+
+                    // 3. Radio Group: Ordenar por:
                     Text(
                         text = stringResource(R.string.filter_order_by),
                         style = MaterialTheme.typography.titleMedium,
@@ -466,6 +430,54 @@ fun ReportTab(
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(text = stringResource(R.string.filter_by_institution))
+                    }
+
+                    HorizontalDivider()
+
+                    // 4. Section: Visualizar cuentas:
+                    Text(
+                        text = stringResource(R.string.filter_view_accounts),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
+
+                    // Checkbox 1: Visualizar Liquidados
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Checkbox(
+                            checked = showCleared,
+                            onCheckedChange = onShowClearedChange
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(text = stringResource(R.string.filter_show_cleared))
+                    }
+
+                    // Checkbox 2: Visualizar Conciliados
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Checkbox(
+                            checked = showReconciled,
+                            onCheckedChange = onShowReconciledChange
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(text = stringResource(R.string.filter_show_reconciled))
+                    }
+
+                    // Checkbox 3: Visualizar Hoy
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Checkbox(
+                            checked = showToday,
+                            onCheckedChange = onShowTodayChange
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(text = stringResource(R.string.filter_show_today))
                     }
                 }
             },

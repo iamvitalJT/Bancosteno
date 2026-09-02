@@ -24,7 +24,7 @@ fun TagFilterSection(
     val availableTags = remember(transactions) {
         transactions.flatMap { ope ->
             ope.tags.split(",", " ").map { it.trim() }.filter { it.isNotBlank() }
-        }.toSet().sorted()
+        }.toSet().sortedWith(String.CASE_INSENSITIVE_ORDER)
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

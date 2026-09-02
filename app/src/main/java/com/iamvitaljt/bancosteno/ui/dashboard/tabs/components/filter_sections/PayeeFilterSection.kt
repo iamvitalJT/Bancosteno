@@ -6,6 +6,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -21,6 +22,9 @@ fun PayeeFilterSection(
     onStateChange: (TransactionFilterState) -> Unit
 ) {
     val allPayeeIds = setOf(0) + payees.map { it.key }
+    val sortedPayees = remember(payees) {
+        payees.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name })
+    }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         // Control Buttons: Todos, Ninguno, Invertir
@@ -79,7 +83,7 @@ fun PayeeFilterSection(
                     }
                 }
 
-                items(payees) { pay ->
+                items(sortedPayees) { pay ->
                     val isChecked = state.selectedPayeeIds.contains(pay.key)
                     Row(
                         verticalAlignment = Alignment.CenterVertically,

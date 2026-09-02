@@ -1,6 +1,6 @@
 package com.iamvitaljt.bancosteno.ui.modals
 
-import androidx.compose.ui.window.DialogProperties
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -9,13 +9,16 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.SortByAlpha
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.PopupProperties
 import com.iamvitaljt.bancosteno.R
 import com.iamvitaljt.bancosteno.data.model.Category
@@ -32,6 +35,8 @@ fun PayeeModal(
     onDeletePayee: (Int) -> Unit,
     onDismiss: () -> Unit
 ) {
+    var selectedPayee by remember { mutableStateOf<Payee?>(null) }
+    var sortMode by remember { mutableStateOf(0) } // 0 = original, 1 = A-Z, 2 = Z-A
     var editingPayee by remember { mutableStateOf<Payee?>(null) }
     var showForm by remember { mutableStateOf(false) }
 
@@ -45,6 +50,14 @@ fun PayeeModal(
         categoryText = categories.find { it.key == (pay?.category ?: 0) }?.getFormattedName(categories) ?: ""
         paymode = pay?.paymode ?: 0
         showForm = true
+    }
+
+    val sortedPayees = remember(payees, sortMode) {
+        when (sortMode) {
+            1 -> payees.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name })
+            2 -> payees.sortedWith(compareByDescending(String.CASE_INSENSITIVE_ORDER) { it.name })
+            else -> payees
+        }
     }
 
     val paymodes = mapOf(
@@ -62,6 +75,7 @@ fun PayeeModal(
     AlertDialog(
         properties = DialogProperties(dismissOnClickOutside = false, dismissOnBackPress = true),
         onDismissRequest = onDismiss,
+        modifier = Modifier.fillMaxWidth(),
         title = {
             Text(
                 text = stringResource(R.string.payees_title),
@@ -199,41 +213,96 @@ fun PayeeModal(
                     }
                 } else {
                     Column(modifier = Modifier.fillMaxWidth()) {
-                        Button(
-                            onClick = { openForm(null) },
+                        // Action Toolbar Icons
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Icon(Icons.Default.Add, contentDescription = null)
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(stringResource(R.string.add))
+                            IconButton(onClick = { openForm(null) }) {
+                                Icon(Icons.Default.Add, contentDescription = stringResource(R.string.add))
+                            }
+                            IconButton(
+                                enabled = selectedPayee != null,
+                                onClick = { openForm(selectedPayee) }
+                            ) {
+                                Icon(Icons.Default.Edit, contentDescription = stringResource(R.string.edit))
+                            }
+                            IconButton(
+                                enabled = selectedPayee != null,
+                                onClick = {
+                                    selectedPayee?.let { onDeletePayee(it.key) }
+                                    selectedPayee = null
+                                }
+                            ) {
+                                Icon(
+                                    Icons.Default.Delete,
+                                    contentDescription = stringResource(R.string.delete),
+                                    tint = if (selectedPayee != null) MaterialTheme.colorScheme.error else Color.Gray
+                                )
+                            }
+                            IconButton(
+                                onClick = { sortMode = (sortMode + 1) % 3 }
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(
+                                        imageVector = Icons.Default.SortByAlpha,
+                                        contentDescription = "Ordenar",
+                                        tint = if (sortMode != 0) MaterialTheme.colorScheme.primary else Color.Gray
+                                    )
+                                    if (sortMode != 0) {
+                                        Text(
+                                            text = if (sortMode == 1) "A-Z" else "Z-A",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.primary
+                                        )
+                                    }
+                                }
+                            }
                         }
-                        Spacer(modifier = Modifier.height(12.dp))
-                        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            items(payees) { pay ->
+
+                        if (selectedPayee == null) {
+                            Text(
+                                text = stringResource(R.string.select_payee_prompt),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(vertical = 4.dp)
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.height(4.dp))
+
+                        LazyColumn(
+                            modifier = Modifier.fillMaxWidth().weight(1f, fill = false),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            items(sortedPayees) { pay ->
+                                val isSelected = selectedPayee?.key == pay.key
                                 val catName = categories.find { it.key == pay.category }?.getFormattedName(categories) ?: ""
                                 val pmName = paymodes[pay.paymode] ?: ""
                                 Card(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            selectedPayee = if (isSelected) null else pay
+                                        },
+                                    colors = CardDefaults.cardColors(
+                                        containerColor = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant
+                                    )
                                 ) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth().padding(12.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.SpaceBetween
-                                    ) {
-                                        Column(modifier = Modifier.weight(1f)) {
-                                            Text(text = pay.name, fontWeight = FontWeight.Bold)
-                                            if (catName.isNotEmpty() || pmName.isNotEmpty()) {
-                                                Text(text = "$catName ${if (pmName.isNotEmpty()) "• $pmName" else ""}", style = MaterialTheme.typography.bodySmall)
-                                            }
-                                        }
-                                        Row {
-                                            IconButton(onClick = { openForm(pay) }) {
-                                                Icon(Icons.Default.Edit, contentDescription = stringResource(R.string.edit))
-                                            }
-                                            IconButton(onClick = { onDeletePayee(pay.key) }) {
-                                                Icon(Icons.Default.Delete, contentDescription = stringResource(R.string.delete), tint = MaterialTheme.colorScheme.error)
-                                            }
+                                    Column(modifier = Modifier.fillMaxWidth().padding(12.dp)) {
+                                        Text(
+                                            text = pay.name,
+                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                            style = MaterialTheme.typography.bodyMedium
+                                        )
+                                        if (catName.isNotEmpty() || pmName.isNotEmpty()) {
+                                            Spacer(modifier = Modifier.height(2.dp))
+                                            Text(
+                                                text = "$catName ${if (pmName.isNotEmpty()) "• $pmName" else ""}".trim(),
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
                                         }
                                     }
                                 }

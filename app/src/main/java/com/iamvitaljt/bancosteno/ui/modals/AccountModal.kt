@@ -1,6 +1,6 @@
 package com.iamvitaljt.bancosteno.ui.modals
 
-import androidx.compose.ui.window.DialogProperties
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -9,14 +9,17 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.SortByAlpha
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
 import com.iamvitaljt.bancosteno.R
 import com.iamvitaljt.bancosteno.data.model.Account
 
@@ -28,6 +31,8 @@ fun AccountModal(
     onDeleteAccount: (Int) -> Unit,
     onDismiss: () -> Unit
 ) {
+    var selectedAccount by remember { mutableStateOf<Account?>(null) }
+    var sortMode by remember { mutableStateOf(0) } // 0 = original, 1 = A-Z, 2 = Z-A
     var editingAccount by remember { mutableStateOf<Account?>(null) }
     var showForm by remember { mutableStateOf(false) }
 
@@ -47,9 +52,18 @@ fun AccountModal(
         showForm = true
     }
 
+    val sortedAccounts = remember(accounts, sortMode) {
+        when (sortMode) {
+            1 -> accounts.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name })
+            2 -> accounts.sortedWith(compareByDescending(String.CASE_INSENSITIVE_ORDER) { it.name })
+            else -> accounts
+        }
+    }
+
     AlertDialog(
         properties = DialogProperties(dismissOnClickOutside = false, dismissOnBackPress = true),
         onDismissRequest = onDismiss,
+        modifier = Modifier.fillMaxWidth(),
         title = {
             Text(
                 text = stringResource(R.string.nav_accounts),
@@ -58,7 +72,7 @@ fun AccountModal(
             )
         },
         text = {
-            Box(modifier = Modifier.fillMaxWidth().heightIn(max = 420.dp)) {
+            Box(modifier = Modifier.fillMaxWidth().heightIn(max = 480.dp)) {
                 if (showForm) {
                     Column(
                         modifier = Modifier.fillMaxWidth(),
@@ -90,7 +104,7 @@ fun AccountModal(
                                 readOnly = true,
                                 label = { Text(stringResource(R.string.account_type)) },
                                 trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedType) },
-                                modifier = Modifier.fillMaxWidth().menuAnchor()
+                                modifier = Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
                             )
                             ExposedDropdownMenu(
                                 expanded = expandedType,
@@ -170,40 +184,94 @@ fun AccountModal(
                     }
                 } else {
                     Column(modifier = Modifier.fillMaxWidth()) {
-                        Button(
-                            onClick = { openForm(null) },
+                        // Action Toolbar Icons
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Icon(Icons.Default.Add, contentDescription = null)
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(stringResource(R.string.add))
+                            IconButton(onClick = { openForm(null) }) {
+                                Icon(Icons.Default.Add, contentDescription = stringResource(R.string.add))
+                            }
+                            IconButton(
+                                enabled = selectedAccount != null,
+                                onClick = { openForm(selectedAccount) }
+                            ) {
+                                Icon(Icons.Default.Edit, contentDescription = stringResource(R.string.edit))
+                            }
+                            IconButton(
+                                enabled = selectedAccount != null,
+                                onClick = {
+                                    selectedAccount?.let { onDeleteAccount(it.key) }
+                                    selectedAccount = null
+                                }
+                            ) {
+                                Icon(
+                                    Icons.Default.Delete,
+                                    contentDescription = stringResource(R.string.delete),
+                                    tint = if (selectedAccount != null) MaterialTheme.colorScheme.error else Color.Gray
+                                )
+                            }
+                            IconButton(
+                                onClick = { sortMode = (sortMode + 1) % 3 }
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(
+                                        imageVector = Icons.Default.SortByAlpha,
+                                        contentDescription = "Ordenar",
+                                        tint = if (sortMode != 0) MaterialTheme.colorScheme.primary else Color.Gray
+                                    )
+                                    if (sortMode != 0) {
+                                        Text(
+                                            text = if (sortMode == 1) "A-Z" else "Z-A",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.primary
+                                        )
+                                    }
+                                }
+                            }
                         }
-                        Spacer(modifier = Modifier.height(12.dp))
-                        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            items(accounts) { acc ->
+
+                        if (selectedAccount == null) {
+                            Text(
+                                text = stringResource(R.string.select_account_prompt),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(vertical = 4.dp)
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.height(4.dp))
+
+                        LazyColumn(
+                            modifier = Modifier.fillMaxWidth().weight(1f, fill = false),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            items(sortedAccounts) { acc ->
+                                val isSelected = selectedAccount?.key == acc.key
                                 Card(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            selectedAccount = if (isSelected) null else acc
+                                        },
+                                    colors = CardDefaults.cardColors(
+                                        containerColor = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant
+                                    )
                                 ) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth().padding(12.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.SpaceBetween
-                                    ) {
-                                        Column {
-                                            Text(text = acc.name, fontWeight = FontWeight.Bold)
+                                    Column(modifier = Modifier.fillMaxWidth().padding(12.dp)) {
+                                        Text(
+                                            text = acc.name,
+                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                            style = MaterialTheme.typography.bodyMedium
+                                        )
+                                        if (acc.bank.isNotEmpty() || acc.number.isNotEmpty()) {
+                                            Spacer(modifier = Modifier.height(2.dp))
                                             Text(
-                                                text = "${acc.bank} ${if (acc.number.isNotEmpty()) "(${acc.number})" else ""}",
-                                                style = MaterialTheme.typography.bodySmall
+                                                text = "${acc.bank} ${if (acc.number.isNotEmpty()) "(${acc.number})" else ""}".trim(),
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
                                             )
-                                        }
-                                        Row {
-                                            IconButton(onClick = { openForm(acc) }) {
-                                                Icon(Icons.Default.Edit, contentDescription = stringResource(R.string.edit))
-                                            }
-                                            IconButton(onClick = { onDeleteAccount(acc.key) }) {
-                                                Icon(Icons.Default.Delete, contentDescription = stringResource(R.string.delete), tint = MaterialTheme.colorScheme.error)
-                                            }
                                         }
                                     }
                                 }

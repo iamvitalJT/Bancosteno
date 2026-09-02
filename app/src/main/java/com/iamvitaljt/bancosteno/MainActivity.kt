@@ -28,7 +28,7 @@ import com.iamvitaljt.bancosteno.ui.modals.*
 import com.iamvitaljt.bancosteno.ui.navigation.*
 import com.iamvitaljt.bancosteno.ui.preferences.PreferencesModal
 import com.iamvitaljt.bancosteno.worker.NotificationScheduler
-import com.iamvitaljt.bancosteno.ui.theme.HomeBank2Theme
+import com.iamvitaljt.bancosteno.ui.theme.BancostenoTheme
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -215,7 +215,7 @@ class MainActivity : AppCompatActivity() {
                 }
             }
 
-            HomeBank2Theme(darkTheme = darkTheme) {
+            BancostenoTheme(darkTheme = darkTheme) {
                 ModalNavigationDrawer(
                     drawerState = drawerState,
                     drawerContent = {

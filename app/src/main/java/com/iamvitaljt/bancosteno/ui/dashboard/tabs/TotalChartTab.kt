@@ -131,15 +131,16 @@ fun TotalChartTab(
             }
 
             if (isMatchingType) {
+                val valToAdd = if (chartType == "total") ope.amount else abs(ope.amount)
                 when (chartGroupByMode) {
                     "payee" -> {
                         if (ope.payee != 0) {
-                            totals[ope.payee] = (totals[ope.payee] ?: 0.0) + abs(ope.amount)
+                            totals[ope.payee] = (totals[ope.payee] ?: 0.0) + valToAdd
                         }
                     }
                     "account" -> {
                         if (ope.account != 0) {
-                            totals[ope.account] = (totals[ope.account] ?: 0.0) + abs(ope.amount)
+                            totals[ope.account] = (totals[ope.account] ?: 0.0) + valToAdd
                         }
                     }
                     else -> {
@@ -147,7 +148,7 @@ fun TotalChartTab(
                             val cat = categories.find { it.key == ope.category }
                             if (cat != null) {
                                 val rootKey = if (cat.parent != 0) cat.parent else cat.key
-                                totals[rootKey] = (totals[rootKey] ?: 0.0) + abs(ope.amount)
+                                totals[rootKey] = (totals[rootKey] ?: 0.0) + valToAdd
                             }
                         }
                     }
@@ -155,8 +156,8 @@ fun TotalChartTab(
             }
         }
 
-        val totalSum = totals.values.sum()
-        val sortedList = totals.toList().sortedByDescending { it.second }
+        val totalMagnitudeSum = totals.values.sumOf { abs(it) }
+        val sortedList = totals.toList().sortedByDescending { abs(it.second) }
 
         sortedList.mapIndexed { index, (itemId, amt) ->
             val catObj = when (chartGroupByMode) {
@@ -172,7 +173,7 @@ fun TotalChartTab(
                     categories.find { it.key == itemId } ?: Category(key = itemId, name = "Cat #$itemId")
                 }
             }
-            val pct = if (totalSum > 0) amt / totalSum else 0.0
+            val pct = if (totalMagnitudeSum > 0) abs(amt) / totalMagnitudeSum else 0.0
             val color = CHART_COLORS[index % CHART_COLORS.size]
             ChartSlice(catObj, amt, pct, color)
         }
@@ -194,27 +195,28 @@ fun TotalChartTab(
                     else -> true
                 }
                 if (isMatchingType) {
+                    val valToAdd = if (chartType == "total") ope.amount else abs(ope.amount)
                     if (ope.category == parentId) {
-                        directParentAmount += abs(ope.amount)
+                        directParentAmount += valToAdd
                     } else {
                         val cat = categories.find { it.key == ope.category }
                         if (cat?.parent == parentId) {
-                            subTotals[cat.key] = (subTotals[cat.key] ?: 0.0) + abs(ope.amount)
+                            subTotals[cat.key] = (subTotals[cat.key] ?: 0.0) + valToAdd
                         }
                     }
                 }
             }
 
-            if (directParentAmount > 0) {
+            if (directParentAmount != 0.0) {
                 subTotals[parentId] = directParentAmount
             }
 
-            val totalSubSum = subTotals.values.sum()
-            val sortedList = subTotals.toList().sortedByDescending { it.second }
+            val totalSubMagnitudeSum = subTotals.values.sumOf { abs(it) }
+            val sortedList = subTotals.toList().sortedByDescending { abs(it.second) }
 
             sortedList.mapIndexed { index, (catId, amt) ->
                 val catObj = categories.find { it.key == catId } ?: Category(key = catId, name = "General")
-                val pct = if (totalSubSum > 0) amt / totalSubSum else 0.0
+                val pct = if (totalSubMagnitudeSum > 0) abs(amt) / totalSubMagnitudeSum else 0.0
                 val color = CHART_COLORS[index % CHART_COLORS.size]
                 ChartSlice(catObj, amt, pct, color)
             }
@@ -255,15 +257,6 @@ fun TotalChartTab(
         ) {
             Row {
                 FilterChip(
-                    selected = chartType == "total",
-                    onClick = {
-                        chartType = "total"
-                        selectedParentCategory = null
-                    },
-                    label = { Text(stringResource(R.string.type_total)) }
-                )
-                Spacer(modifier = Modifier.width(4.dp))
-                FilterChip(
                     selected = chartType == "expense",
                     onClick = {
                         chartType = "expense"
@@ -279,6 +272,15 @@ fun TotalChartTab(
                         selectedParentCategory = null
                     },
                     label = { Text(stringResource(R.string.type_income)) }
+                )
+                Spacer(modifier = Modifier.width(4.dp))
+                FilterChip(
+                    selected = chartType == "total",
+                    onClick = {
+                        chartType = "total"
+                        selectedParentCategory = null
+                    },
+                    label = { Text(stringResource(R.string.type_total)) }
                 )
             }
 

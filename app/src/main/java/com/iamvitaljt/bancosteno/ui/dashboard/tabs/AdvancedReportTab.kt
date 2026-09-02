@@ -24,6 +24,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
@@ -36,6 +37,89 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import kotlin.math.abs
 import kotlin.math.atan2
+
+private fun getIntervalDateRange(
+    interval: String,
+    fromDate: LocalDate,
+    toDate: LocalDate
+): Pair<LocalDate, LocalDate>? {
+    val now = LocalDate.now()
+    return when (interval) {
+        "all" -> null
+        "today" -> now to now
+        "yesterday" -> now.minusDays(1) to now.minusDays(1)
+        "this_week" -> {
+            val start = now.with(java.time.DayOfWeek.MONDAY)
+            val end = now.with(java.time.DayOfWeek.SUNDAY)
+            start to end
+        }
+        "this_fortnight" -> {
+            if (now.dayOfMonth <= 15) {
+                now.withDayOfMonth(1) to now.withDayOfMonth(15)
+            } else {
+                now.withDayOfMonth(16) to now.withDayOfMonth(now.lengthOfMonth())
+            }
+        }
+        "this_month" -> {
+            now.withDayOfMonth(1) to now.withDayOfMonth(now.lengthOfMonth())
+        }
+        "this_quarter" -> {
+            val qStartMonth = ((now.monthValue - 1) / 3) * 3 + 1
+            val start = now.withMonth(qStartMonth).withDayOfMonth(1)
+            val endMonth = start.plusMonths(2)
+            val end = endMonth.withDayOfMonth(endMonth.lengthOfMonth())
+            start to end
+        }
+        "this_semester" -> {
+            val semStartMonth = if (now.monthValue <= 6) 1 else 7
+            val start = now.withMonth(semStartMonth).withDayOfMonth(1)
+            val endMonth = start.plusMonths(5)
+            val end = endMonth.withDayOfMonth(endMonth.lengthOfMonth())
+            start to end
+        }
+        "this_year" -> {
+            now.withMonth(1).withDayOfMonth(1) to now.withMonth(12).withDayOfMonth(31)
+        }
+        "last_week" -> {
+            val startThisWeek = now.with(java.time.DayOfWeek.MONDAY)
+            val start = startThisWeek.minusWeeks(1)
+            val end = start.plusDays(6)
+            start to end
+        }
+        "last_fortnight" -> {
+            if (now.dayOfMonth <= 15) {
+                val prevMonth = now.minusMonths(1)
+                prevMonth.withDayOfMonth(16) to prevMonth.withDayOfMonth(prevMonth.lengthOfMonth())
+            } else {
+                now.withDayOfMonth(1) to now.withDayOfMonth(15)
+            }
+        }
+        "last_month" -> {
+            val prevMonth = now.minusMonths(1)
+            prevMonth.withDayOfMonth(1) to prevMonth.withDayOfMonth(prevMonth.lengthOfMonth())
+        }
+        "last_quarter" -> {
+            val qStartMonth = ((now.monthValue - 1) / 3) * 3 + 1
+            val thisQStart = now.withMonth(qStartMonth).withDayOfMonth(1)
+            val start = thisQStart.minusMonths(3)
+            val end = thisQStart.minusDays(1)
+            start to end
+        }
+        "last_semester" -> {
+            val semStartMonth = if (now.monthValue <= 6) 1 else 7
+            val thisSemStart = now.withMonth(semStartMonth).withDayOfMonth(1)
+            val start = thisSemStart.minusMonths(6)
+            val end = thisSemStart.minusDays(1)
+            start to end
+        }
+        "last_year" -> {
+            val prevYear = now.minusYears(1)
+            prevYear.withMonth(1).withDayOfMonth(1) to prevYear.withMonth(12).withDayOfMonth(31)
+        }
+        "custom" -> fromDate to toDate
+        else -> null
+    }
+}
 
 private val REPORT_COLORS = listOf(
     Color(0xFF42A5F5), Color(0xFF66BB6A), Color(0xFFFFCA28), Color(0xFFEF5350),
@@ -56,7 +140,8 @@ data class ReportRow(
 data class DetailBreakdownItem(
     val label: String,
     val amount: Double,
-    val percentage: Double
+    val percentage: Double,
+    val isMainCategory: Boolean = false
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -72,7 +157,7 @@ fun AdvancedReportTab(
     var mode by remember { mutableStateOf("total") } // "total", "tiempo"
     var viewBy by remember { mutableStateOf("category") } // "category", "payee", "account", "group", "tag", "month", "year"
     var typeFilter by remember { mutableStateOf("expense") } // "expense", "income", "total"
-    var timeInterval by remember { mutableStateOf("month") } // "month", "year", "fortnight", "quarter", "semester", "week", "day"
+    var timeInterval by remember { mutableStateOf("this_month") }
 
     var dateFilterMode by remember { mutableStateOf("all") } // "all", "custom"
     var fromDate by remember { mutableStateOf(LocalDate.now().minusMonths(6)) }
@@ -82,6 +167,7 @@ fun AdvancedReportTab(
     var showToDatePicker by remember { mutableStateOf(false) }
 
     var displayMode by remember { mutableStateOf("list") } // "list", "donut", "bar"
+    var showSubcategoriesIndividually by remember { mutableStateOf(false) }
 
     // Multi-Selection Excluded Keys Set
     val excludedKeys = remember { mutableStateListOf<Int>() }
@@ -115,22 +201,34 @@ fun AdvancedReportTab(
     }
 
     // Filter transactions based on date, type, and excluded dimension keys
-    val filteredTransactions = remember(transactions, dateFilterMode, fromDate, toDate, typeFilter, mode, viewBy, excludedKeys.toList()) {
-        val fromRata = RataDieConverter.toRataDie(fromDate)
-        val toRata = RataDieConverter.toRataDie(toDate)
+    val filteredTransactions = remember(transactions, dateFilterMode, fromDate, toDate, typeFilter, mode, viewBy, timeInterval, categories, excludedKeys.toList()) {
+        val dateRange = if (mode == "total") {
+            if (dateFilterMode == "all") null else (fromDate to toDate)
+        } else {
+            getIntervalDateRange(timeInterval, fromDate, toDate)
+        }
+
+        val fromRata = dateRange?.first?.let { RataDieConverter.toRataDie(it) }
+        val toRata = dateRange?.second?.let { RataDieConverter.toRataDie(it) }
 
         transactions.filter { ope ->
-            val matchDate = dateFilterMode == "all" || (ope.date in fromRata..toRata)
-            val matchType = if (mode == "total") {
-                when (typeFilter) {
-                    "expense" -> ope.amount < 0 && !ope.isTransfer
-                    "income" -> ope.amount > 0 && !ope.isTransfer
-                    else -> true
-                }
+            val matchDate = if (fromRata != null && toRata != null) {
+                ope.date in fromRata..toRata
             } else true
 
+            val matchType = when (typeFilter) {
+                "expense" -> ope.amount < 0 && !ope.isTransfer
+                "income" -> ope.amount > 0 && !ope.isTransfer
+                else -> true
+            }
+
             val matchExcluded = when (viewBy) {
-                "category" -> ope.category !in excludedKeys
+                "category" -> {
+                    val cat = categories.find { it.key == ope.category }
+                    val isCatExcluded = ope.category in excludedKeys
+                    val isParentExcluded = cat != null && cat.parent != 0 && cat.parent in excludedKeys
+                    !isCatExcluded && !isParentExcluded
+                }
                 "payee" -> ope.payee !in excludedKeys
                 "account" -> ope.account !in excludedKeys
                 else -> true
@@ -141,16 +239,29 @@ fun AdvancedReportTab(
     }
 
     // Calculate aggregated report rows
-    val reportRows = remember(filteredTransactions, mode, viewBy, categories, payees, accounts) {
+    val reportRows = remember(filteredTransactions, mode, viewBy, typeFilter, showSubcategoriesIndividually, categories, payees, accounts) {
         val groupingMap = mutableMapOf<String, Pair<Int, Double>>() // label -> (key, totalAmount)
 
         filteredTransactions.forEach { ope ->
             val (itemKey, label) = when (viewBy) {
                 "category" -> {
                     val cat = categories.find { it.key == ope.category }
-                    val key = cat?.key ?: 0
-                    val name = cat?.getFormattedName(categories) ?: "Sin Categoría"
-                    key to name
+                    if (showSubcategoriesIndividually) {
+                        val key = cat?.key ?: 0
+                        val name = cat?.getFormattedName(categories) ?: "Sin Categoría"
+                        key to name
+                    } else {
+                        if (cat != null && cat.parent != 0) {
+                            val parentCat = categories.find { it.key == cat.parent }
+                            val key = parentCat?.key ?: cat.key
+                            val name = parentCat?.name ?: cat.name
+                            key to name
+                        } else {
+                            val key = cat?.key ?: 0
+                            val name = cat?.name ?: "Sin Categoría"
+                            key to name
+                        }
+                    }
                 }
                 "payee" -> {
                     val pay = payees.find { it.key == ope.payee }
@@ -174,17 +285,18 @@ fun AdvancedReportTab(
                 else -> 0 to "General"
             }
 
+            val valToAdd = if (typeFilter == "total") ope.amount else abs(ope.amount)
             val current = groupingMap[label] ?: (itemKey to 0.0)
-            groupingMap[label] = itemKey to (current.second + abs(ope.amount))
+            groupingMap[label] = itemKey to (current.second + valToAdd)
         }
 
-        val totalSum = groupingMap.values.sumOf { it.second }
+        val totalMagnitudeSum = groupingMap.values.sumOf { abs(it.second) }
         var currentStartAngle = 0f
 
-        groupingMap.toList().sortedByDescending { it.second.second }.mapIndexed { index, (lbl, keyAndAmt) ->
+        groupingMap.toList().sortedByDescending { abs(it.second.second) }.mapIndexed { index, (lbl, keyAndAmt) ->
             val amt = keyAndAmt.second
             val key = keyAndAmt.first
-            val pct = if (totalSum > 0) amt / totalSum else 0.0
+            val pct = if (totalMagnitudeSum > 0) abs(amt) / totalMagnitudeSum else 0.0
             val color = REPORT_COLORS[index % REPORT_COLORS.size]
             val sweep = (pct * 360f).toFloat()
 
@@ -206,12 +318,63 @@ fun AdvancedReportTab(
 
     // Multi-Selection Dimension Modal Dialog
     if (showMultiSelectModal) {
-        val (dimensionTitle, availableItems) = remember(viewBy, categories, payees, accounts) {
+        val catStr = stringResource(R.string.category)
+        val payStr = stringResource(R.string.payee)
+        val accStr = stringResource(R.string.account)
+        val itemsStr = stringResource(R.string.filter_items)
+        val (dimensionTitle, availableItems) = remember(viewBy, categories, payees, accounts, catStr, payStr, accStr, itemsStr) {
             when (viewBy) {
-                "category" -> "Categorías" to categories.filter { it.parent == 0 }.map { it.key to it.name }
-                "payee" -> "Beneficiarios" to payees.map { it.key to it.name }
-                "account" -> "Cuentas" to accounts.map { it.key to it.name }
-                else -> "Elementos" to emptyList()
+                "category" -> catStr to categories.map { it.key to it.getFormattedName(categories) }
+                    .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.second })
+                "payee" -> payStr to payees.map { it.key to it.name }
+                    .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.second })
+                "account" -> accStr to accounts.map { it.key to it.name }
+                    .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.second })
+                else -> itemsStr to emptyList()
+            }
+        }
+
+        val onToggleMainCategory = { parentKey: Int, subKeys: List<Int>, currentState: ToggleableState ->
+            val shouldEnable = currentState == ToggleableState.Off
+            val allKeys = listOf(parentKey) + subKeys
+            if (shouldEnable) {
+                excludedKeys.removeAll(allKeys.toSet())
+            } else {
+                allKeys.forEach { k ->
+                    if (k !in excludedKeys) excludedKeys.add(k)
+                }
+            }
+        }
+
+        val onToggleItem = { key: Int, include: Boolean ->
+            if (viewBy == "category") {
+                val catObj = categories.find { it.key == key }
+                if (catObj != null && catObj.parent != 0) {
+                    val parentKey = catObj.parent
+                    val siblingKeys = categories.filter { it.parent == parentKey }.map { it.key }
+                    if (include) {
+                        excludedKeys.remove(key)
+                        excludedKeys.remove(parentKey)
+                    } else {
+                        if (key !in excludedKeys) excludedKeys.add(key)
+                        val allSiblingsExcluded = siblingKeys.all { it in excludedKeys }
+                        if (allSiblingsExcluded && parentKey !in excludedKeys) {
+                            excludedKeys.add(parentKey)
+                        }
+                    }
+                } else {
+                    val subCatKeys = if (catObj != null) categories.filter { it.parent == catObj.key }.map { it.key } else emptyList()
+                    val allKeys = listOf(key) + subCatKeys
+                    if (include) {
+                        excludedKeys.removeAll(allKeys.toSet())
+                    } else {
+                        allKeys.forEach { k ->
+                            if (k !in excludedKeys) excludedKeys.add(k)
+                        }
+                    }
+                }
+            } else {
+                if (include) excludedKeys.remove(key) else if (key !in excludedKeys) excludedKeys.add(key)
             }
         }
 
@@ -236,7 +399,11 @@ fun AdvancedReportTab(
                         }
                         TextButton(onClick = {
                             excludedKeys.clear()
-                            excludedKeys.addAll(availableItems.map { it.first })
+                            if (viewBy == "category") {
+                                excludedKeys.addAll(categories.map { it.key })
+                            } else {
+                                excludedKeys.addAll(availableItems.map { it.first })
+                            }
                         }) {
                             Text(stringResource(R.string.deselect_all))
                         }
@@ -249,24 +416,59 @@ fun AdvancedReportTab(
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         items(availableItems) { (key, name) ->
-                            val isIncluded = key !in excludedKeys
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable {
-                                        if (isIncluded) excludedKeys.add(key) else excludedKeys.remove(key)
-                                    }
-                                    .padding(vertical = 4.dp, horizontal = 8.dp)
-                            ) {
-                                Checkbox(
-                                    checked = isIncluded,
-                                    onCheckedChange = {
-                                        if (it) excludedKeys.remove(key) else excludedKeys.add(key)
-                                    }
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(text = name, style = MaterialTheme.typography.bodyMedium)
+                            val catObj = if (viewBy == "category") categories.find { it.key == key } else null
+                            val isMainCategory = catObj != null && catObj.parent == 0
+                            val subCatKeys = if (isMainCategory) categories.filter { it.parent == catObj!!.key }.map { it.key } else emptyList()
+
+                            if (viewBy == "category" && isMainCategory && subCatKeys.isNotEmpty()) {
+                                val isSelfIncluded = key !in excludedKeys
+                                val allSubIncluded = subCatKeys.all { it !in excludedKeys }
+                                val allSubExcluded = subCatKeys.all { it in excludedKeys }
+
+                                val toggleState = when {
+                                    isSelfIncluded && allSubIncluded -> ToggleableState.On
+                                    !isSelfIncluded && allSubExcluded -> ToggleableState.Off
+                                    else -> ToggleableState.Indeterminate
+                                }
+
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            onToggleMainCategory(key, subCatKeys, toggleState)
+                                        }
+                                        .padding(vertical = 4.dp, horizontal = 8.dp)
+                                ) {
+                                    TriStateCheckbox(
+                                        state = toggleState,
+                                        onClick = {
+                                            onToggleMainCategory(key, subCatKeys, toggleState)
+                                        }
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text(text = name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
+                                }
+                            } else {
+                                val isIncluded = key !in excludedKeys
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            onToggleItem(key, !isIncluded)
+                                        }
+                                        .padding(vertical = 4.dp, horizontal = 8.dp)
+                                ) {
+                                    Checkbox(
+                                        checked = isIncluded,
+                                        onCheckedChange = {
+                                            onToggleItem(key, it)
+                                        }
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text(text = name, style = MaterialTheme.typography.bodyMedium)
+                                }
                             }
                         }
                     }
@@ -283,7 +485,7 @@ fun AdvancedReportTab(
     // Drill-Down Detail Dialog
     if (selectedRowForDetail != null) {
         val row = selectedRowForDetail!!
-        val breakdownItems = remember(row, filteredTransactions, viewBy, categories, payees, accounts) {
+        val breakdownItems = remember(row, filteredTransactions, viewBy, typeFilter, categories, payees, accounts) {
             val items = mutableListOf<DetailBreakdownItem>()
 
             when (viewBy) {
@@ -291,46 +493,56 @@ fun AdvancedReportTab(
                     // Find main category and all subcategories under it
                     val catObj = categories.find { it.key == row.key || it.name.equals(row.label.trim(), ignoreCase = true) }
                     if (catObj != null) {
-                        val subCats = categories.filter { it.parent == catObj.key }
+                        val rootObj = if (catObj.parent != 0) categories.find { it.key == catObj.parent } ?: catObj else catObj
+                        val subCats = categories.filter { it.parent == rootObj.key }
                         val subCatIds = subCats.map { it.key }.toSet()
 
-                        val targetOps = filteredTransactions.filter { it.category == catObj.key || it.category in subCatIds }
+                        val targetOps = filteredTransactions.filter { it.category == rootObj.key || it.category in subCatIds }
                         val groupMap = targetOps.groupBy { ope ->
-                            if (ope.category == catObj.key) "Categoría Principal (${catObj.name})"
-                            else categories.find { it.key == ope.category }?.name ?: "Subcategoría"
+                            if (ope.category == rootObj.key) rootObj.name to true
+                            else (categories.find { it.key == ope.category }?.name ?: "Subcategoría") to false
                         }
 
-                        val totalSubSum = targetOps.sumOf { abs(it.amount) }
-                        groupMap.forEach { (subName, ops) ->
-                            val amt = ops.sumOf { abs(it.amount) }
-                            val pct = if (totalSubSum > 0) amt / totalSubSum else 0.0
-                            items.add(DetailBreakdownItem(subName, amt, pct))
+                        val totalSubSum = groupMap.values.sumOf { ops ->
+                            abs(ops.sumOf { if (typeFilter == "total") it.amount else abs(it.amount) })
+                        }
+                        groupMap.forEach { (nameAndMain, ops) ->
+                            val (subName, isMain) = nameAndMain
+                            val amt = ops.sumOf { if (typeFilter == "total") it.amount else abs(it.amount) }
+                            val pct = if (totalSubSum > 0) abs(amt) / totalSubSum else 0.0
+                            items.add(DetailBreakdownItem(subName, amt, pct, isMain))
                         }
                     }
                 }
                 "payee" -> {
                     val payObj = payees.find { it.key == row.key || it.name.equals(row.label.trim(), ignoreCase = true) }
                     val targetOps = filteredTransactions.filter { it.payee == (payObj?.key ?: 0) }
-                    val totalSum = targetOps.sumOf { abs(it.amount) }
-
-                    targetOps.groupBy { ope ->
+                    val groupMap = targetOps.groupBy { ope ->
                         categories.find { it.key == ope.category }?.getFormattedName(categories) ?: "Sin Categoría"
-                    }.forEach { (catName, ops) ->
-                        val amt = ops.sumOf { abs(it.amount) }
-                        val pct = if (totalSum > 0) amt / totalSum else 0.0
+                    }
+                    val totalSum = groupMap.values.sumOf { ops ->
+                        abs(ops.sumOf { if (typeFilter == "total") it.amount else abs(it.amount) })
+                    }
+
+                    groupMap.forEach { (catName, ops) ->
+                        val amt = ops.sumOf { if (typeFilter == "total") it.amount else abs(it.amount) }
+                        val pct = if (totalSum > 0) abs(amt) / totalSum else 0.0
                         items.add(DetailBreakdownItem(catName, amt, pct))
                     }
                 }
                 "account" -> {
                     val accObj = accounts.find { it.key == row.key || it.name.equals(row.label.trim(), ignoreCase = true) }
                     val targetOps = filteredTransactions.filter { it.account == (accObj?.key ?: 0) }
-                    val totalSum = targetOps.sumOf { abs(it.amount) }
-
-                    targetOps.groupBy { ope ->
+                    val groupMap = targetOps.groupBy { ope ->
                         categories.find { it.key == ope.category }?.getFormattedName(categories) ?: "Sin Categoría"
-                    }.forEach { (catName, ops) ->
-                        val amt = ops.sumOf { abs(it.amount) }
-                        val pct = if (totalSum > 0) amt / totalSum else 0.0
+                    }
+                    val totalSum = groupMap.values.sumOf { ops ->
+                        abs(ops.sumOf { if (typeFilter == "total") it.amount else abs(it.amount) })
+                    }
+
+                    groupMap.forEach { (catName, ops) ->
+                        val amt = ops.sumOf { if (typeFilter == "total") it.amount else abs(it.amount) }
+                        val pct = if (totalSum > 0) abs(amt) / totalSum else 0.0
                         items.add(DetailBreakdownItem(catName, amt, pct))
                     }
                 }
@@ -340,19 +552,22 @@ fun AdvancedReportTab(
                         val lbl = if (viewBy == "month") "${date.year}-${date.monthValue.toString().padStart(2, '0')}" else date.year.toString()
                         lbl == row.label
                     }
-                    val totalSum = targetOps.sumOf { abs(it.amount) }
-
-                    targetOps.groupBy { ope ->
+                    val groupMap = targetOps.groupBy { ope ->
                         categories.find { it.key == ope.category }?.getFormattedName(categories) ?: "Sin Categoría"
-                    }.forEach { (catName, ops) ->
-                        val amt = ops.sumOf { abs(it.amount) }
-                        val pct = if (totalSum > 0) amt / totalSum else 0.0
+                    }
+                    val totalSum = groupMap.values.sumOf { ops ->
+                        abs(ops.sumOf { if (typeFilter == "total") it.amount else abs(it.amount) })
+                    }
+
+                    groupMap.forEach { (catName, ops) ->
+                        val amt = ops.sumOf { if (typeFilter == "total") it.amount else abs(it.amount) }
+                        val pct = if (totalSum > 0) abs(amt) / totalSum else 0.0
                         items.add(DetailBreakdownItem(catName, amt, pct))
                     }
                 }
             }
 
-            items.sortedByDescending { it.amount }
+            items.sortedByDescending { abs(it.amount) }
         }
 
         AlertDialog(
@@ -375,23 +590,73 @@ fun AdvancedReportTab(
             },
             text = {
                 Column(modifier = Modifier.fillMaxWidth().heightIn(max = 380.dp)) {
-                    Text(
-                        text = "Importe Total: ${CurrencyFormatter.format(row.amount, currency)}",
-                        fontWeight = FontWeight.SemiBold,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.primary
-                    )
+                    if (typeFilter == "expense") {
+                        Text(
+                            text = stringResource(R.string.detail_expenses_label, CurrencyFormatter.format(row.amount, currency)),
+                            fontWeight = FontWeight.SemiBold,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    } else if (typeFilter == "income") {
+                        Text(
+                            text = stringResource(R.string.detail_income_label, CurrencyFormatter.format(row.amount, currency)),
+                            fontWeight = FontWeight.SemiBold,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    } else {
+                        val targetOps = remember(row, filteredTransactions, viewBy, categories) {
+                            when (viewBy) {
+                                "category" -> {
+                                    val catObj = categories.find { it.key == row.key || it.name.equals(row.label.trim(), ignoreCase = true) }
+                                    if (catObj != null) {
+                                        val rootObj = if (catObj.parent != 0) categories.find { it.key == catObj.parent } ?: catObj else catObj
+                                        val subCatIds = categories.filter { it.parent == rootObj.key }.map { it.key }.toSet()
+                                        filteredTransactions.filter { it.category == rootObj.key || it.category in subCatIds }
+                                    } else emptyList()
+                                }
+                                "payee" -> filteredTransactions.filter { it.payee == row.key }
+                                "account" -> filteredTransactions.filter { it.account == row.key }
+                                else -> filteredTransactions
+                            }
+                        }
+                        val totalIncome = targetOps.filter { it.amount > 0 && !it.isTransfer }.sumOf { it.amount }
+                        val totalExpense = targetOps.filter { it.amount < 0 && !it.isTransfer }.sumOf { abs(it.amount) }
+
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                text = stringResource(R.string.detail_total_label, CurrencyFormatter.format(row.amount, currency)),
+                                fontWeight = FontWeight.Bold,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            Text(
+                                text = stringResource(R.string.detail_total_income_label, CurrencyFormatter.format(totalIncome, currency)),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Text(
+                                text = stringResource(R.string.detail_total_expense_label, CurrencyFormatter.format(totalExpense, currency)),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
                     Spacer(modifier = Modifier.height(8.dp))
                     HorizontalDivider()
                     Spacer(modifier = Modifier.height(8.dp))
 
                     if (breakdownItems.isEmpty()) {
-                        Text("No hay desgloses adicionales registrados.", style = MaterialTheme.typography.bodySmall)
+                        Text(stringResource(R.string.no_breakdown_registered), style = MaterialTheme.typography.bodySmall)
                     } else {
                         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             items(breakdownItems) { detail ->
                                 Column(modifier = Modifier.fillMaxWidth()) {
-                                    Text(text = detail.label, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyMedium)
+                                    Text(
+                                        text = detail.label,
+                                        fontWeight = if (detail.isMainCategory) FontWeight.Bold else FontWeight.Normal,
+                                        style = MaterialTheme.typography.bodyMedium
+                                    )
                                     Spacer(modifier = Modifier.height(2.dp))
                                     Text(
                                         text = "${CurrencyFormatter.format(detail.amount, currency)} (${String.format("%.1f", detail.percentage * 100)}%)",
@@ -453,6 +718,8 @@ fun AdvancedReportTab(
                     }
                 }
 
+                val customOutlineBorder = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+
                 // View By Dimension Selector Dropdown
                 var expandedViewBy by remember { mutableStateOf(false) }
                 val viewByLabels = mapOf(
@@ -500,6 +767,7 @@ fun AdvancedReportTab(
                     if (viewBy in listOf("category", "payee", "account")) {
                         OutlinedButton(
                             onClick = { showMultiSelectModal = true },
+                            border = customOutlineBorder,
                             modifier = Modifier.padding(top = 6.dp)
                         ) {
                             Icon(Icons.Default.FilterList, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -510,36 +778,86 @@ fun AdvancedReportTab(
                     }
                 }
 
+                // Checkbox to show subcategories individually when View By Category
+                if (viewBy == "category") {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { showSubcategoriesIndividually = !showSubcategoriesIndividually }
+                            .padding(vertical = 2.dp)
+                    ) {
+                        Checkbox(
+                            checked = showSubcategoriesIndividually,
+                            onCheckedChange = { showSubcategoriesIndividually = it }
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = stringResource(R.string.show_subcategories_individually),
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                    }
+                }
+
                 // Mode-specific Filters: "Tipo" in Modo Total, "Intervalo" in Modo Tiempo
                 if (mode == "total") {
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         FilterChip(
                             selected = typeFilter == "expense",
                             onClick = { typeFilter = "expense" },
+                            border = FilterChipDefaults.filterChipBorder(enabled = true, selected = typeFilter == "expense", borderColor = MaterialTheme.colorScheme.outline, selectedBorderColor = MaterialTheme.colorScheme.outline),
                             label = { Text(stringResource(R.string.type_expense)) }
                         )
                         FilterChip(
                             selected = typeFilter == "income",
                             onClick = { typeFilter = "income" },
+                            border = FilterChipDefaults.filterChipBorder(enabled = true, selected = typeFilter == "income", borderColor = MaterialTheme.colorScheme.outline, selectedBorderColor = MaterialTheme.colorScheme.outline),
                             label = { Text(stringResource(R.string.type_income)) }
                         )
                         FilterChip(
                             selected = typeFilter == "total",
                             onClick = { typeFilter = "total" },
+                            border = FilterChipDefaults.filterChipBorder(enabled = true, selected = typeFilter == "total", borderColor = MaterialTheme.colorScheme.outline, selectedBorderColor = MaterialTheme.colorScheme.outline),
                             label = { Text(stringResource(R.string.total_global)) }
+                        )
+                    }
+
+                    // Custom Date Range Filters ONLY in Modo Total
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        FilterChip(
+                            selected = dateFilterMode == "all",
+                            onClick = { dateFilterMode = "all" },
+                            border = FilterChipDefaults.filterChipBorder(enabled = true, selected = dateFilterMode == "all", borderColor = MaterialTheme.colorScheme.outline, selectedBorderColor = MaterialTheme.colorScheme.outline),
+                            label = { Text(stringResource(R.string.time_all)) }
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        FilterChip(
+                            selected = dateFilterMode == "custom",
+                            onClick = { dateFilterMode = "custom" },
+                            border = FilterChipDefaults.filterChipBorder(enabled = true, selected = dateFilterMode == "custom", borderColor = MaterialTheme.colorScheme.outline, selectedBorderColor = MaterialTheme.colorScheme.outline),
+                            label = { Text(stringResource(R.string.custom_range)) }
                         )
                     }
                 } else {
                     // Modo Tiempo: Interval Selector
                     var expandedInterval by remember { mutableStateOf(false) }
                     val intervalLabels = mapOf(
-                        "month" to stringResource(R.string.interval_month),
-                        "year" to stringResource(R.string.interval_year),
-                        "fortnight" to stringResource(R.string.interval_fortnight),
-                        "quarter" to stringResource(R.string.interval_quarter),
-                        "semester" to stringResource(R.string.interval_semester),
-                        "week" to stringResource(R.string.interval_week),
-                        "day" to stringResource(R.string.interval_day)
+                        "all" to stringResource(R.string.interval_all),
+                        "today" to stringResource(R.string.interval_today),
+                        "yesterday" to stringResource(R.string.interval_yesterday),
+                        "this_week" to stringResource(R.string.interval_this_week),
+                        "this_fortnight" to stringResource(R.string.interval_this_fortnight),
+                        "this_month" to stringResource(R.string.interval_this_month),
+                        "this_quarter" to stringResource(R.string.interval_this_quarter),
+                        "this_semester" to stringResource(R.string.interval_this_semester),
+                        "this_year" to stringResource(R.string.interval_this_year),
+                        "last_week" to stringResource(R.string.interval_last_week),
+                        "last_fortnight" to stringResource(R.string.interval_last_fortnight),
+                        "last_month" to stringResource(R.string.interval_last_month),
+                        "last_quarter" to stringResource(R.string.interval_last_quarter),
+                        "last_semester" to stringResource(R.string.interval_last_semester),
+                        "last_year" to stringResource(R.string.interval_last_year),
+                        "custom" to stringResource(R.string.interval_custom)
                     )
 
                     ExposedDropdownMenuBox(
@@ -547,7 +865,7 @@ fun AdvancedReportTab(
                         onExpandedChange = { expandedInterval = !expandedInterval }
                     ) {
                         OutlinedTextField(
-                            value = intervalLabels[timeInterval] ?: stringResource(R.string.interval_month),
+                            value = intervalLabels[timeInterval] ?: stringResource(R.string.interval_this_month),
                             onValueChange = {},
                             readOnly = true,
                             label = { Text(stringResource(R.string.time_interval)) },
@@ -566,30 +884,40 @@ fun AdvancedReportTab(
                             }
                         }
                     }
+
+                    // Type Filter Chips ALSO in Modo Tiempo
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        FilterChip(
+                            selected = typeFilter == "expense",
+                            onClick = { typeFilter = "expense" },
+                            border = FilterChipDefaults.filterChipBorder(enabled = true, selected = typeFilter == "expense", borderColor = MaterialTheme.colorScheme.outline, selectedBorderColor = MaterialTheme.colorScheme.outline),
+                            label = { Text(stringResource(R.string.type_expense)) }
+                        )
+                        FilterChip(
+                            selected = typeFilter == "income",
+                            onClick = { typeFilter = "income" },
+                            border = FilterChipDefaults.filterChipBorder(enabled = true, selected = typeFilter == "income", borderColor = MaterialTheme.colorScheme.outline, selectedBorderColor = MaterialTheme.colorScheme.outline),
+                            label = { Text(stringResource(R.string.type_income)) }
+                        )
+                        FilterChip(
+                            selected = typeFilter == "total",
+                            onClick = { typeFilter = "total" },
+                            border = FilterChipDefaults.filterChipBorder(enabled = true, selected = typeFilter == "total", borderColor = MaterialTheme.colorScheme.outline, selectedBorderColor = MaterialTheme.colorScheme.outline),
+                            label = { Text(stringResource(R.string.total_global)) }
+                        )
+                    }
                 }
 
-                // Custom Date Range Filters with DatePickers
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    FilterChip(
-                        selected = dateFilterMode == "all",
-                        onClick = { dateFilterMode = "all" },
-                        label = { Text(stringResource(R.string.time_all)) }
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    FilterChip(
-                        selected = dateFilterMode == "custom",
-                        onClick = { dateFilterMode = "custom" },
-                        label = { Text(stringResource(R.string.custom_range)) }
-                    )
-                }
-
-                if (dateFilterMode == "custom") {
+                // Show From & To DatePickers if custom range is active (in Total Mode or Time Mode)
+                val showCustomDatePickers = (mode == "total" && dateFilterMode == "custom") || (mode == "tiempo" && timeInterval == "custom")
+                if (showCustomDatePickers) {
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         OutlinedButton(
                             onClick = { showFromDatePicker = true },
+                            border = customOutlineBorder,
                             modifier = Modifier.weight(1f)
                         ) {
                             Icon(Icons.Default.CalendarMonth, contentDescription = null)
@@ -598,6 +926,7 @@ fun AdvancedReportTab(
                         }
                         OutlinedButton(
                             onClick = { showToDatePicker = true },
+                            border = customOutlineBorder,
                             modifier = Modifier.weight(1f)
                         ) {
                             Icon(Icons.Default.CalendarMonth, contentDescription = null)
@@ -809,7 +1138,10 @@ fun AdvancedReportTab(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
+                            Row(
+                                modifier = Modifier.weight(1f),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
                                 Box(
                                     modifier = Modifier
                                         .size(12.dp)
@@ -818,13 +1150,16 @@ fun AdvancedReportTab(
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
                                     text = row.label,
-                                    fontWeight = if (isBarSelected) FontWeight.Bold else FontWeight.SemiBold
+                                    fontWeight = if (isBarSelected) FontWeight.Bold else FontWeight.SemiBold,
+                                    style = MaterialTheme.typography.bodyMedium
                                 )
                             }
-
+                            Spacer(modifier = Modifier.width(8.dp))
                             Text(
                                 text = "${CurrencyFormatter.format(row.amount, currency)} (${String.format("%.1f", row.percentage * 100)}%)",
-                                fontWeight = FontWeight.SemiBold
+                                fontWeight = FontWeight.SemiBold,
+                                style = MaterialTheme.typography.bodyMedium,
+                                softWrap = false
                             )
                         }
                         Spacer(modifier = Modifier.height(6.dp))

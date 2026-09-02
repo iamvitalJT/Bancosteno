@@ -22,5 +22,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "HomeBank2"
+rootProject.name = "Bancosteno"
 include(":app")
