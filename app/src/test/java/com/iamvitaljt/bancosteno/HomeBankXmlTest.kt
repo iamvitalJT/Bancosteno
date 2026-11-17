@@ -208,4 +208,62 @@ class HomeBankXmlTest {
         assertTrue(generatedXml.contains("wday=\"8\""))
         assertTrue(generatedXml.contains("mpos=\"4\""))
     }
+
+    @Test
+    fun testCategoryBudgetXmlParsingAndWriting() {
+        val xml = """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <homebank v="1.3" d="050000">
+              <cat key="1" flags="8" name="Pan" b0="-50.58"/>
+              <cat key="2" flags="8" name="Leche" b1="-25.00"/>
+              <cat key="3" flags="0" name="Sin Presupuesto"/>
+              <cat key="4" flags="8" name="Huevo" a0="-15.00"/>
+            </homebank>
+        """.trimIndent()
+
+        val parsed = HomeBankXmlParser.parse(ByteArrayInputStream(xml.toByteArray(Charsets.UTF_8)))
+        assertEquals(4, parsed.categories.size)
+
+        val cat1 = parsed.categories[0]
+        assertEquals("Pan", cat1.name)
+        assertTrue(cat1.hasBudget)
+        assertEquals(false, cat1.isWeeklyBudget)
+        assertEquals(-50.58, cat1.b0!!, 0.001)
+        assertEquals(50.58, cat1.budgetLimit!!, 0.001)
+        assertEquals(8, cat1.computedFlags and Category.FLAG_BUDGET)
+
+        val cat2 = parsed.categories[1]
+        assertEquals("Leche", cat2.name)
+        assertTrue(cat2.hasBudget)
+        assertEquals(true, cat2.isWeeklyBudget)
+        assertEquals(-25.00, cat2.b1!!, 0.001)
+        assertEquals(25.00, cat2.budgetLimit!!, 0.001)
+        assertEquals(8, cat2.computedFlags and Category.FLAG_BUDGET)
+
+        val cat3 = parsed.categories[2]
+        assertEquals(false, cat3.hasBudget)
+        assertEquals(null, cat3.budgetLimit)
+
+        // Test fallback from legacy a0 attribute
+        val cat4 = parsed.categories[3]
+        assertEquals("Huevo", cat4.name)
+        assertTrue(cat4.hasBudget)
+        assertEquals(true, cat4.isWeeklyBudget)
+        assertEquals(-15.00, cat4.b1!!, 0.001)
+
+        val outputStream = ByteArrayOutputStream()
+        HomeBankXmlWriter.write(parsed, outputStream)
+        val written = outputStream.toString("UTF-8")
+
+        assertTrue(written.contains("b0=\"-50.58\""))
+        assertTrue(written.contains("b1=\"-25\"") || written.contains("b1=\"-25.00\""))
+        assertTrue(written.contains("b1=\"-15\"") || written.contains("b1=\"-15.00\""))
+        assertTrue(written.contains("flags=\"8\""))
+
+        val reParsed = HomeBankXmlParser.parse(ByteArrayInputStream(written.toByteArray(Charsets.UTF_8)))
+        assertEquals(cat1.name, reParsed.categories[0].name)
+        assertEquals(cat1.b0!!, reParsed.categories[0].b0!!, 0.001)
+        assertEquals(cat2.name, reParsed.categories[1].name)
+        assertEquals(cat2.b1!!, reParsed.categories[1].b1!!, 0.001)
+    }
 }

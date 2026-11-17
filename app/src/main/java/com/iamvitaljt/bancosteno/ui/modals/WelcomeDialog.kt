@@ -2,18 +2,17 @@ package com.iamvitaljt.bancosteno.ui.modals
 
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.foundation.layout.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.FolderOpen
-import androidx.compose.material.icons.filled.History
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.iamvitaljt.bancosteno.R
+import com.iamvitaljt.bancosteno.ui.theme.LucideIcons
 
 @Composable
 fun WelcomeDialog(
@@ -26,6 +25,7 @@ fun WelcomeDialog(
     onToggleShowNextTime: (Boolean) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val uriHandler = LocalUriHandler.current
     AlertDialog(
         properties = DialogProperties(dismissOnClickOutside = false, dismissOnBackPress = true),
         onDismissRequest = onDismiss,
@@ -59,7 +59,7 @@ fun WelcomeDialog(
                         onClick = onOpenLastFile,
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Icon(imageVector = Icons.Default.History, contentDescription = null)
+                        Icon(painter = painterResource(id = LucideIcons.History), contentDescription = null)
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(text = stringResource(R.string.welcome_open_last))
                     }
@@ -69,7 +69,7 @@ fun WelcomeDialog(
                     onClick = onCreateNewFile,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Icon(imageVector = Icons.Default.Add, contentDescription = null)
+                    Icon(painter = painterResource(id = LucideIcons.Plus), contentDescription = null)
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(text = stringResource(R.string.welcome_create_new))
                 }
@@ -78,9 +78,20 @@ fun WelcomeDialog(
                     onClick = onOpenFilePicker,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Icon(imageVector = Icons.Default.FolderOpen, contentDescription = null)
+                    Icon(painter = painterResource(id = LucideIcons.FolderOpen), contentDescription = null)
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(text = stringResource(R.string.welcome_open_file))
+                }
+
+                OutlinedButton(
+                    onClick = {
+                        uriHandler.openUri("https://drive.google.com/")
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(painter = painterResource(id = LucideIcons.FileText), contentDescription = null)
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(text = stringResource(R.string.welcome_user_manual))
                 }
 
                 Spacer(modifier = Modifier.height(4.dp))

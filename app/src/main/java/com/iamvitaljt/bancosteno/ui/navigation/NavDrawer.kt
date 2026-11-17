@@ -9,20 +9,17 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.DriveFileMove
-import androidx.compose.material.icons.automirrored.filled.ExitToApp
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.iamvitaljt.bancosteno.R
 import com.iamvitaljt.bancosteno.domain.util.FileNameUtils
+import com.iamvitaljt.bancosteno.ui.theme.LucideIcons
 
 @Composable
 fun NavDrawerContent(
@@ -68,10 +65,10 @@ fun NavDrawerContent(
                     .weight(1f)
                     .verticalScroll(rememberScrollState())
             ) {
-                // 1. Preferencias
+                // 1. Ajustes
                 NavigationDrawerItem(
-                    label = { Text(stringResource(R.string.preferences)) },
-                    icon = { Icon(Icons.Default.Settings, contentDescription = null) },
+                    label = { Text(stringResource(R.string.settings)) },
+                    icon = { Icon(painter = painterResource(id = LucideIcons.Settings), contentDescription = null) },
                     selected = false,
                     onClick = {
                         onCloseDrawer()
@@ -82,7 +79,7 @@ fun NavDrawerContent(
                 // 2. Separador
                 HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp))
 
-                // 3. Archivo con flechita (KeyboardArrowDown / KeyboardArrowRight)
+                // 3. Archivo con flechita (ArrowDown / ArrowRight)
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -96,7 +93,7 @@ fun NavDrawerContent(
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         Icon(
-                            imageVector = Icons.Default.Folder,
+                            painter = painterResource(id = LucideIcons.FolderOpen),
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.primary
                         )
@@ -108,7 +105,7 @@ fun NavDrawerContent(
                         )
                     }
                     Icon(
-                        imageVector = if (isFileSectionExpanded) Icons.Default.KeyboardArrowDown else Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                        painter = painterResource(id = if (isFileSectionExpanded) LucideIcons.ChevronDown else LucideIcons.ChevronRight),
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -124,7 +121,7 @@ fun NavDrawerContent(
                         // - Abrir
                         NavigationDrawerItem(
                             label = { Text(stringResource(R.string.open)) },
-                            icon = { Icon(Icons.Default.FolderOpen, contentDescription = null) },
+                            icon = { Icon(painter = painterResource(id = LucideIcons.FolderOpen), contentDescription = null) },
                             selected = false,
                             onClick = {
                                 onCloseDrawer()
@@ -135,7 +132,7 @@ fun NavDrawerContent(
                         // - Actualizar
                         NavigationDrawerItem(
                             label = { Text(stringResource(R.string.refresh)) },
-                            icon = { Icon(Icons.Default.Refresh, contentDescription = null) },
+                            icon = { Icon(painter = painterResource(id = LucideIcons.Refresh), contentDescription = null) },
                             selected = false,
                             onClick = {
                                 onCloseDrawer()
@@ -146,7 +143,7 @@ fun NavDrawerContent(
                         // - Guardar
                         NavigationDrawerItem(
                             label = { Text(stringResource(R.string.save)) },
-                            icon = { Icon(Icons.Default.Save, contentDescription = null) },
+                            icon = { Icon(painter = painterResource(id = LucideIcons.SavePen), contentDescription = null) },
                             selected = false,
                             onClick = {
                                 onCloseDrawer()
@@ -157,7 +154,7 @@ fun NavDrawerContent(
                         // - Guardar como
                         NavigationDrawerItem(
                             label = { Text(stringResource(R.string.save_as)) },
-                            icon = { Icon(Icons.AutoMirrored.Filled.DriveFileMove, contentDescription = null) },
+                            icon = { Icon(painter = painterResource(id = LucideIcons.ArrowDownToLine), contentDescription = null) },
                             selected = false,
                             onClick = {
                                 onCloseDrawer()
@@ -168,7 +165,7 @@ fun NavDrawerContent(
                         // - Información
                         NavigationDrawerItem(
                             label = { Text(stringResource(R.string.info)) },
-                            icon = { Icon(Icons.Default.Info, contentDescription = null) },
+                            icon = { Icon(painter = painterResource(id = LucideIcons.Info), contentDescription = null) },
                             selected = false,
                             onClick = {
                                 onCloseDrawer()
@@ -179,7 +176,7 @@ fun NavDrawerContent(
                         // - Salir
                         NavigationDrawerItem(
                             label = { Text(stringResource(R.string.exit)) },
-                            icon = { Icon(Icons.AutoMirrored.Filled.ExitToApp, contentDescription = null) },
+                            icon = { Icon(painter = painterResource(id = LucideIcons.LogOut), contentDescription = null) },
                             selected = false,
                             onClick = {
                                 onCloseDrawer()
@@ -195,7 +192,7 @@ fun NavDrawerContent(
                 // 5. Gestor de Cuentas
                 NavigationDrawerItem(
                     label = { Text(stringResource(R.string.nav_accounts)) },
-                    icon = { Icon(Icons.Default.AccountBalance, contentDescription = null) },
+                    icon = { Icon(painter = painterResource(id = LucideIcons.Landmark), contentDescription = null) },
                     selected = false,
                     onClick = {
                         onCloseDrawer()
@@ -206,7 +203,7 @@ fun NavDrawerContent(
                 // 6. Gestor de Beneficiarios
                 NavigationDrawerItem(
                     label = { Text(stringResource(R.string.nav_payees)) },
-                    icon = { Icon(Icons.Default.Person, contentDescription = null) },
+                    icon = { Icon(painter = painterResource(id = LucideIcons.ContactRound), contentDescription = null) },
                     selected = false,
                     onClick = {
                         onCloseDrawer()
@@ -217,7 +214,7 @@ fun NavDrawerContent(
                 // 7. Gestor de Categorías
                 NavigationDrawerItem(
                     label = { Text(stringResource(R.string.nav_categories)) },
-                    icon = { Icon(Icons.Default.Category, contentDescription = null) },
+                    icon = { Icon(painter = painterResource(id = LucideIcons.Combine), contentDescription = null) },
                     selected = false,
                     onClick = {
                         onCloseDrawer()
@@ -228,7 +225,7 @@ fun NavDrawerContent(
                 // 8. Programadas y Plantillas
                 NavigationDrawerItem(
                     label = { Text(stringResource(R.string.nav_scheduled)) },
-                    icon = { Icon(Icons.Default.Schedule, contentDescription = null) },
+                    icon = { Icon(painter = painterResource(id = LucideIcons.CalendarClock), contentDescription = null) },
                     selected = false,
                     onClick = {
                         onCloseDrawer()

@@ -86,7 +86,11 @@ object HomeBankXmlParser {
             val parent = el.getAttribute("parent").toIntOrNull() ?: 0
             val flags = el.getAttribute("flags").toIntOrNull() ?: 0
             val name = el.getAttribute("name")
-            categories.add(Category(key, parent, flags, name))
+            val b0 = if (el.hasAttribute("b0")) el.getAttribute("b0").toDoubleOrNull() else null
+            val b1 = if (el.hasAttribute("b1")) el.getAttribute("b1").toDoubleOrNull()
+                     else if (el.hasAttribute("a0")) el.getAttribute("a0").toDoubleOrNull()
+                     else null
+            categories.add(Category(key, parent, flags, name, b0, b1))
         }
 
         // <pay>

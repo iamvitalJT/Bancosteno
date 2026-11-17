@@ -4,18 +4,18 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.iamvitaljt.bancosteno.R
 import com.iamvitaljt.bancosteno.data.model.Category
 import com.iamvitaljt.bancosteno.domain.model.TransactionFilterState
+import com.iamvitaljt.bancosteno.ui.theme.LucideIcons
 
 @Composable
 fun CategoryFilterSection(
@@ -25,12 +25,56 @@ fun CategoryFilterSection(
 ) {
     val allCategoryIds = setOf(0) + categories.map { it.key }
     val expandedParents = remember { mutableStateMapOf<Int, Boolean>() }
+    var filterSearchQuery by remember { mutableStateOf("") }
 
-    val parentCategories = remember(categories) {
-        categories.filter { it.parent == 0 }.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name })
+    val parentCategories = remember(categories, filterSearchQuery) {
+        val q = filterSearchQuery.trim().lowercase()
+        val roots = categories.filter { it.parent == 0 }
+        val filtered = if (q.isEmpty()) {
+            roots
+        } else {
+            roots.filter { root ->
+                root.name.lowercase().contains(q) ||
+                    categories.any { it.parent == root.key && it.name.lowercase().contains(q) }
+            }
+        }
+        filtered.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name })
+    }
+
+    LaunchedEffect(filterSearchQuery) {
+        if (filterSearchQuery.isNotBlank()) {
+            val q = filterSearchQuery.trim().lowercase()
+            categories.filter { it.parent != 0 && it.name.lowercase().contains(q) }.forEach { sub ->
+                expandedParents[sub.parent] = true
+            }
+        }
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        // Search bar at top with 'X' clear button
+        OutlinedTextField(
+            value = filterSearchQuery,
+            onValueChange = { filterSearchQuery = it },
+            placeholder = { Text(stringResource(R.string.search)) },
+            singleLine = true,
+            leadingIcon = {
+                Icon(painter = painterResource(id = LucideIcons.Search), contentDescription = null, modifier = Modifier.size(18.dp))
+            },
+            trailingIcon = {
+                if (filterSearchQuery.isNotEmpty()) {
+                    IconButton(onClick = { filterSearchQuery = "" }) {
+                        Icon(
+                            painter = painterResource(id = LucideIcons.X),
+                            contentDescription = "Borrar",
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                }
+            },
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(10.dp)
+        )
+
         // Control Buttons: Todos, Ninguno, Invertir
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
             OutlinedButton(
@@ -89,8 +133,15 @@ fun CategoryFilterSection(
 
                 // Parent categories with tree toggle (>)
                 items(parentCategories) { parentCat ->
-                    val subCats = remember(categories, parentCat) {
-                        categories.filter { it.parent == parentCat.key }.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name })
+                    val subCats = remember(categories, parentCat, filterSearchQuery) {
+                        val sub = categories.filter { it.parent == parentCat.key }
+                        val q = filterSearchQuery.trim().lowercase()
+                        val filtered = if (q.isEmpty() || parentCat.name.lowercase().contains(q)) {
+                            sub
+                        } else {
+                            sub.filter { it.name.lowercase().contains(q) }
+                        }
+                        filtered.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name })
                     }
                     val isParentExpanded = expandedParents[parentCat.key] == true
                     val isParentChecked = state.selectedCategoryIds.contains(parentCat.key)
@@ -110,7 +161,7 @@ fun CategoryFilterSection(
                                     modifier = Modifier.size(24.dp)
                                 ) {
                                     Icon(
-                                        imageVector = if (isParentExpanded) Icons.Default.ExpandMore else Icons.Default.ChevronRight,
+                                        painter = painterResource(id = if (isParentExpanded) LucideIcons.ChevronDown else LucideIcons.ChevronRight),
                                         contentDescription = null
                                     )
                                 }

@@ -7,13 +7,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.List
-import androidx.compose.material.icons.filled.BarChart
-import androidx.compose.material.icons.filled.CalendarMonth
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.FilterList
-import androidx.compose.material.icons.filled.PieChart
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -23,13 +17,20 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import com.iamvitaljt.bancosteno.R
+import com.iamvitaljt.bancosteno.ui.theme.LucideIcons
+import com.iamvitaljt.bancosteno.ui.theme.LocalColorblindMode
+import com.iamvitaljt.bancosteno.ui.theme.DaltonicCategoryColors
 import com.iamvitaljt.bancosteno.data.model.*
+import com.iamvitaljt.bancosteno.domain.model.DateIntervalType
+import com.iamvitaljt.bancosteno.domain.model.TransactionFilterState
 import com.iamvitaljt.bancosteno.domain.usecase.RataDieConverter
 import com.iamvitaljt.bancosteno.domain.util.CurrencyFormatter
 import com.iamvitaljt.bancosteno.ui.components.AppDatePickerDialog
@@ -151,8 +152,12 @@ fun AdvancedReportTab(
     accounts: List<Account>,
     categories: List<Category>,
     payees: List<Payee>,
-    currency: Currency
+    currency: Currency,
+    onNavigateToTransactions: ((filterState: TransactionFilterState, accountKey: Int?) -> Unit)? = null
 ) {
+    val isColorblind = LocalColorblindMode.current
+    val focusManager = LocalFocusManager.current
+
     // Transient Filter States (Resets on App Exit)
     var mode by remember { mutableStateOf("total") } // "total", "tiempo"
     var viewBy by remember { mutableStateOf("category") } // "category", "payee", "account", "group", "tag", "month", "year"
@@ -160,7 +165,7 @@ fun AdvancedReportTab(
     var timeInterval by remember { mutableStateOf("this_month") }
 
     var dateFilterMode by remember { mutableStateOf("all") } // "all", "custom"
-    var fromDate by remember { mutableStateOf(LocalDate.now().minusMonths(6)) }
+    var fromDate by remember { mutableStateOf(LocalDate.now()) }
     var toDate by remember { mutableStateOf(LocalDate.now()) }
 
     var showFromDatePicker by remember { mutableStateOf(false) }
@@ -239,8 +244,13 @@ fun AdvancedReportTab(
     }
 
     // Calculate aggregated report rows
-    val reportRows = remember(filteredTransactions, mode, viewBy, typeFilter, showSubcategoriesIndividually, categories, payees, accounts) {
-        val groupingMap = mutableMapOf<String, Pair<Int, Double>>() // label -> (key, totalAmount)
+    val uncategorizedStr = stringResource(R.string.uncategorized)
+    val unassignedPayeeStr = stringResource(R.string.unassigned_payee)
+    val unassignedAccountStr = stringResource(R.string.unassigned_account_alt)
+    val unassignedTagsStr = stringResource(R.string.unassigned_tags)
+
+    val reportRows = remember(filteredTransactions, mode, viewBy, typeFilter, showSubcategoriesIndividually, categories, payees, accounts, uncategorizedStr, unassignedPayeeStr, unassignedAccountStr, unassignedTagsStr, isColorblind) {
+        val groupingMap = mutableMapOf<Pair<Int, String>, Double>() // (itemKey, label) -> totalAmount
 
         filteredTransactions.forEach { ope ->
             val (itemKey, label) = when (viewBy) {
@@ -248,7 +258,7 @@ fun AdvancedReportTab(
                     val cat = categories.find { it.key == ope.category }
                     if (showSubcategoriesIndividually) {
                         val key = cat?.key ?: 0
-                        val name = cat?.getFormattedName(categories) ?: "Sin Categoría"
+                        val name = cat?.name ?: uncategorizedStr
                         key to name
                     } else {
                         if (cat != null && cat.parent != 0) {
@@ -258,7 +268,7 @@ fun AdvancedReportTab(
                             key to name
                         } else {
                             val key = cat?.key ?: 0
-                            val name = cat?.name ?: "Sin Categoría"
+                            val name = cat?.name ?: uncategorizedStr
                             key to name
                         }
                     }
@@ -266,17 +276,17 @@ fun AdvancedReportTab(
                 "payee" -> {
                     val pay = payees.find { it.key == ope.payee }
                     val key = pay?.key ?: 0
-                    val name = pay?.name ?: "Sin Beneficiario"
+                    val name = pay?.name ?: unassignedPayeeStr
                     key to name
                 }
                 "account" -> {
                     val acc = accounts.find { it.key == ope.account }
                     val key = acc?.key ?: 0
-                    val name = acc?.name ?: "Sin Cuenta"
+                    val name = acc?.name ?: unassignedAccountStr
                     key to name
                 }
                 "group" -> 0 to "Grupo #${accounts.find { it.key == ope.account }?.grp ?: 0}"
-                "tag" -> 0 to (if (ope.tags.isNotBlank()) ope.tags else "Sin Etiquetas")
+                "tag" -> 0 to (if (ope.tags.isNotBlank()) ope.tags else unassignedTagsStr)
                 "month" -> {
                     val date = RataDieConverter.fromRataDie(ope.date)
                     0 to "${date.year}-${date.monthValue.toString().padStart(2, '0')}"
@@ -286,18 +296,19 @@ fun AdvancedReportTab(
             }
 
             val valToAdd = if (typeFilter == "total") ope.amount else abs(ope.amount)
-            val current = groupingMap[label] ?: (itemKey to 0.0)
-            groupingMap[label] = itemKey to (current.second + valToAdd)
+            val current = groupingMap[itemKey to label] ?: 0.0
+            groupingMap[itemKey to label] = current + valToAdd
         }
 
-        val totalMagnitudeSum = groupingMap.values.sumOf { abs(it.second) }
+        val totalMagnitudeSum = groupingMap.values.sumOf { abs(it) }
         var currentStartAngle = 0f
 
-        groupingMap.toList().sortedByDescending { abs(it.second.second) }.mapIndexed { index, (lbl, keyAndAmt) ->
-            val amt = keyAndAmt.second
-            val key = keyAndAmt.first
+        val colorPalette = if (isColorblind) DaltonicCategoryColors else REPORT_COLORS
+
+        groupingMap.toList().sortedByDescending { abs(it.second) }.mapIndexed { index, (keyAndLbl, amt) ->
+            val (key, lbl) = keyAndLbl
             val pct = if (totalMagnitudeSum > 0) abs(amt) / totalMagnitudeSum else 0.0
-            val color = REPORT_COLORS[index % REPORT_COLORS.size]
+            val color = colorPalette[index % colorPalette.size]
             val sweep = (pct * 360f).toFloat()
 
             val row = ReportRow(
@@ -378,9 +389,18 @@ fun AdvancedReportTab(
             }
         }
 
+        var itemSearchQuery by remember { mutableStateOf("") }
+        val filteredAvailableItems = remember(availableItems, itemSearchQuery) {
+            val q = itemSearchQuery.trim().lowercase()
+            if (q.isEmpty()) availableItems else availableItems.filter { it.second.lowercase().contains(q) }
+        }
+
         AlertDialog(
             properties = DialogProperties(dismissOnClickOutside = false, dismissOnBackPress = true),
-            onDismissRequest = { showMultiSelectModal = false },
+            onDismissRequest = {
+                showMultiSelectModal = false
+                itemSearchQuery = ""
+            },
             title = {
                 Text(
                     text = stringResource(R.string.select_dimension_items, dimensionTitle),
@@ -389,7 +409,40 @@ fun AdvancedReportTab(
                 )
             },
             text = {
-                Column(modifier = Modifier.fillMaxWidth().heightIn(max = 380.dp)) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 420.dp)
+                        .pointerInput(Unit) {
+                            detectTapGestures { focusManager.clearFocus() }
+                        }
+                ) {
+                    // Search bar at top with 'X' clear button
+                    OutlinedTextField(
+                        value = itemSearchQuery,
+                        onValueChange = { itemSearchQuery = it },
+                        placeholder = { Text(stringResource(R.string.search)) },
+                        singleLine = true,
+                        leadingIcon = {
+                            Icon(painter = painterResource(id = LucideIcons.Search), contentDescription = null, modifier = Modifier.size(18.dp))
+                        },
+                        trailingIcon = {
+                            if (itemSearchQuery.isNotEmpty()) {
+                                IconButton(onClick = { itemSearchQuery = "" }) {
+                                    Icon(
+                                        painter = painterResource(id = LucideIcons.X),
+                                        contentDescription = "Borrar",
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
+                            }
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 8.dp),
+                        shape = RoundedCornerShape(10.dp)
+                    )
+
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
                         horizontalArrangement = Arrangement.SpaceBetween
@@ -415,7 +468,7 @@ fun AdvancedReportTab(
                         modifier = Modifier.fillMaxWidth().weight(1f),
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        items(availableItems) { (key, name) ->
+                        items(filteredAvailableItems) { (key, name) ->
                             val catObj = if (viewBy == "category") categories.find { it.key == key } else null
                             val isMainCategory = catObj != null && catObj.parent == 0
                             val subCatKeys = if (isMainCategory) categories.filter { it.parent == catObj!!.key }.map { it.key } else emptyList()
@@ -485,32 +538,49 @@ fun AdvancedReportTab(
     // Drill-Down Detail Dialog
     if (selectedRowForDetail != null) {
         val row = selectedRowForDetail!!
-        val breakdownItems = remember(row, filteredTransactions, viewBy, typeFilter, categories, payees, accounts) {
+        val breakdownItems = remember(row, filteredTransactions, viewBy, typeFilter, categories, payees, accounts, showSubcategoriesIndividually, uncategorizedStr, unassignedPayeeStr) {
             val items = mutableListOf<DetailBreakdownItem>()
 
             when (viewBy) {
                 "category" -> {
-                    // Find main category and all subcategories under it
-                    val catObj = categories.find { it.key == row.key || it.name.equals(row.label.trim(), ignoreCase = true) }
+                    val catObj = categories.find { it.key == row.key } ?: categories.find { it.name.equals(row.label.trim(), ignoreCase = true) }
                     if (catObj != null) {
-                        val rootObj = if (catObj.parent != 0) categories.find { it.key == catObj.parent } ?: catObj else catObj
-                        val subCats = categories.filter { it.parent == rootObj.key }
-                        val subCatIds = subCats.map { it.key }.toSet()
+                        if (showSubcategoriesIndividually) {
+                            val targetOps = filteredTransactions.filter { it.category == catObj.key }
+                            val groupMap = targetOps.groupBy { ope ->
+                                payees.find { it.key == ope.payee }?.name?.ifBlank { null }
+                                    ?: ope.memo.ifBlank { null }
+                                    ?: unassignedPayeeStr
+                            }
 
-                        val targetOps = filteredTransactions.filter { it.category == rootObj.key || it.category in subCatIds }
-                        val groupMap = targetOps.groupBy { ope ->
-                            if (ope.category == rootObj.key) rootObj.name to true
-                            else (categories.find { it.key == ope.category }?.name ?: "Subcategoría") to false
-                        }
+                            val totalSubSum = groupMap.values.sumOf { ops ->
+                                abs(ops.sumOf { if (typeFilter == "total") it.amount else abs(it.amount) })
+                            }
+                            groupMap.forEach { (payeeName, ops) ->
+                                val amt = ops.sumOf { if (typeFilter == "total") it.amount else abs(it.amount) }
+                                val pct = if (totalSubSum > 0) abs(amt) / totalSubSum else 0.0
+                                items.add(DetailBreakdownItem(payeeName, amt, pct, false))
+                            }
+                        } else {
+                            val rootObj = if (catObj.parent != 0) categories.find { it.key == catObj.parent } ?: catObj else catObj
+                            val subCats = categories.filter { it.parent == rootObj.key }
+                            val subCatIds = subCats.map { it.key }.toSet()
 
-                        val totalSubSum = groupMap.values.sumOf { ops ->
-                            abs(ops.sumOf { if (typeFilter == "total") it.amount else abs(it.amount) })
-                        }
-                        groupMap.forEach { (nameAndMain, ops) ->
-                            val (subName, isMain) = nameAndMain
-                            val amt = ops.sumOf { if (typeFilter == "total") it.amount else abs(it.amount) }
-                            val pct = if (totalSubSum > 0) abs(amt) / totalSubSum else 0.0
-                            items.add(DetailBreakdownItem(subName, amt, pct, isMain))
+                            val targetOps = filteredTransactions.filter { it.category == rootObj.key || it.category in subCatIds }
+                            val groupMap = targetOps.groupBy { ope ->
+                                if (ope.category == rootObj.key) rootObj.name to true
+                                else (categories.find { it.key == ope.category }?.name ?: uncategorizedStr) to false
+                            }
+
+                            val totalSubSum = groupMap.values.sumOf { ops ->
+                                abs(ops.sumOf { if (typeFilter == "total") it.amount else abs(it.amount) })
+                            }
+                            groupMap.forEach { (nameAndMain, ops) ->
+                                val (subName, isMain) = nameAndMain
+                                val amt = ops.sumOf { if (typeFilter == "total") it.amount else abs(it.amount) }
+                                val pct = if (totalSubSum > 0) abs(amt) / totalSubSum else 0.0
+                                items.add(DetailBreakdownItem(subName, amt, pct, isMain))
+                            }
                         }
                     }
                 }
@@ -518,7 +588,12 @@ fun AdvancedReportTab(
                     val payObj = payees.find { it.key == row.key || it.name.equals(row.label.trim(), ignoreCase = true) }
                     val targetOps = filteredTransactions.filter { it.payee == (payObj?.key ?: 0) }
                     val groupMap = targetOps.groupBy { ope ->
-                        categories.find { it.key == ope.category }?.getFormattedName(categories) ?: "Sin Categoría"
+                        val c = categories.find { it.key == ope.category }
+                        if (showSubcategoriesIndividually) {
+                            c?.name ?: uncategorizedStr
+                        } else {
+                            c?.getFormattedName(categories) ?: uncategorizedStr
+                        }
                     }
                     val totalSum = groupMap.values.sumOf { ops ->
                         abs(ops.sumOf { if (typeFilter == "total") it.amount else abs(it.amount) })
@@ -534,7 +609,12 @@ fun AdvancedReportTab(
                     val accObj = accounts.find { it.key == row.key || it.name.equals(row.label.trim(), ignoreCase = true) }
                     val targetOps = filteredTransactions.filter { it.account == (accObj?.key ?: 0) }
                     val groupMap = targetOps.groupBy { ope ->
-                        categories.find { it.key == ope.category }?.getFormattedName(categories) ?: "Sin Categoría"
+                        val c = categories.find { it.key == ope.category }
+                        if (showSubcategoriesIndividually) {
+                            c?.name ?: uncategorizedStr
+                        } else {
+                            c?.getFormattedName(categories) ?: uncategorizedStr
+                        }
                     }
                     val totalSum = groupMap.values.sumOf { ops ->
                         abs(ops.sumOf { if (typeFilter == "total") it.amount else abs(it.amount) })
@@ -553,7 +633,12 @@ fun AdvancedReportTab(
                         lbl == row.label
                     }
                     val groupMap = targetOps.groupBy { ope ->
-                        categories.find { it.key == ope.category }?.getFormattedName(categories) ?: "Sin Categoría"
+                        val c = categories.find { it.key == ope.category }
+                        if (showSubcategoriesIndividually) {
+                            c?.name ?: uncategorizedStr
+                        } else {
+                            c?.getFormattedName(categories) ?: uncategorizedStr
+                        }
                     }
                     val totalSum = groupMap.values.sumOf { ops ->
                         abs(ops.sumOf { if (typeFilter == "total") it.amount else abs(it.amount) })
@@ -605,14 +690,18 @@ fun AdvancedReportTab(
                             color = MaterialTheme.colorScheme.primary
                         )
                     } else {
-                        val targetOps = remember(row, filteredTransactions, viewBy, categories) {
+                        val targetOps = remember(row, filteredTransactions, viewBy, categories, showSubcategoriesIndividually) {
                             when (viewBy) {
                                 "category" -> {
-                                    val catObj = categories.find { it.key == row.key || it.name.equals(row.label.trim(), ignoreCase = true) }
+                                    val catObj = categories.find { it.key == row.key } ?: categories.find { it.name.equals(row.label.trim(), ignoreCase = true) }
                                     if (catObj != null) {
-                                        val rootObj = if (catObj.parent != 0) categories.find { it.key == catObj.parent } ?: catObj else catObj
-                                        val subCatIds = categories.filter { it.parent == rootObj.key }.map { it.key }.toSet()
-                                        filteredTransactions.filter { it.category == rootObj.key || it.category in subCatIds }
+                                        if (showSubcategoriesIndividually) {
+                                            filteredTransactions.filter { it.category == catObj.key }
+                                        } else {
+                                            val rootObj = if (catObj.parent != 0) categories.find { it.key == catObj.parent } ?: catObj else catObj
+                                            val subCatIds = categories.filter { it.parent == rootObj.key }.map { it.key }.toSet()
+                                            filteredTransactions.filter { it.category == rootObj.key || it.category in subCatIds }
+                                        }
                                     } else emptyList()
                                 }
                                 "payee" -> filteredTransactions.filter { it.payee == row.key }
@@ -678,20 +767,89 @@ fun AdvancedReportTab(
                 Button(onClick = { selectedRowForDetail = null }) {
                     Text(stringResource(R.string.close))
                 }
+            },
+            dismissButton = {
+                OutlinedButton(
+                    onClick = {
+                        val targetRow = row
+                        selectedRowForDetail = null
+
+                        val dateRange = if (mode == "total") {
+                            if (dateFilterMode == "all") null else (fromDate to toDate)
+                        } else {
+                            getIntervalDateRange(timeInterval, fromDate, toDate)
+                        }
+
+                        val selectedCatIds = if (viewBy == "category") {
+                            if (showSubcategoriesIndividually) {
+                                if (targetRow.key != 0) setOf(targetRow.key) else emptySet()
+                            } else {
+                                val catObj = categories.find { it.key == targetRow.key }
+                                val children = if (catObj != null) categories.filter { it.parent == catObj.key }.map { it.key } else emptyList()
+                                (setOf(targetRow.key) + children).filter { it != 0 }.toSet()
+                            }
+                        } else emptySet()
+
+                        val selectedPayeeIds = if (viewBy == "payee" && targetRow.key != 0) {
+                            setOf(targetRow.key)
+                        } else emptySet()
+
+                        val targetAccountKey = if (viewBy == "account" && targetRow.key != 0) {
+                            targetRow.key
+                        } else null
+
+                        val typeEnabled = typeFilter != "total"
+                        val incExpense = typeFilter == "expense" || typeFilter == "total"
+                        val incIncome = typeFilter == "income" || typeFilter == "total"
+
+                        val targetFilter = TransactionFilterState(
+                            dateEnabled = dateRange != null,
+                            dateIsInclude = true,
+                            dateInterval = if (dateRange != null) DateIntervalType.CUSTOM else DateIntervalType.THIS_MONTH,
+                            customDateFrom = dateRange?.first,
+                            customDateTo = dateRange?.second,
+                            typeEnabled = typeEnabled,
+                            typeIsInclude = true,
+                            includeExpense = incExpense,
+                            includeIncome = incIncome,
+                            includeExpenseTransfer = false,
+                            includeIncomeTransfer = false,
+                            categoryEnabled = viewBy == "category" && selectedCatIds.isNotEmpty(),
+                            categoryIsInclude = true,
+                            selectedCategoryIds = selectedCatIds,
+                            payeeEnabled = viewBy == "payee" && selectedPayeeIds.isNotEmpty(),
+                            payeeIsInclude = true,
+                            selectedPayeeIds = selectedPayeeIds
+                        )
+
+                        onNavigateToTransactions?.invoke(targetFilter, targetAccountKey)
+                    }
+                ) {
+                    Icon(
+                        painter = painterResource(id = LucideIcons.ScanSearch),
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(stringResource(R.string.btn_transactions))
+                }
             }
         )
     }
 
-    Column(
+    LazyColumn(
         modifier = Modifier
             .fillMaxSize()
-            .padding(12.dp)
+            .padding(horizontal = 12.dp),
+        contentPadding = PaddingValues(vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         // Controls Card
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
-        ) {
+        item {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+            ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -770,7 +928,7 @@ fun AdvancedReportTab(
                             border = customOutlineBorder,
                             modifier = Modifier.padding(top = 6.dp)
                         ) {
-                            Icon(Icons.Default.FilterList, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Icon(painter = painterResource(id = LucideIcons.ListFilter), contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(4.dp))
                             val dimName = viewByLabels[viewBy] ?: ""
                             Text(stringResource(R.string.filter_dimension, dimName), style = MaterialTheme.typography.labelMedium)
@@ -920,7 +1078,7 @@ fun AdvancedReportTab(
                             border = customOutlineBorder,
                             modifier = Modifier.weight(1f)
                         ) {
-                            Icon(Icons.Default.CalendarMonth, contentDescription = null)
+                            Icon(painter = painterResource(id = LucideIcons.CalendarClock), contentDescription = null)
                             Spacer(modifier = Modifier.width(4.dp))
                             Text(stringResource(R.string.date_from_prefix, fromDate.format(DateTimeFormatter.ISO_LOCAL_DATE)))
                         }
@@ -929,7 +1087,7 @@ fun AdvancedReportTab(
                             border = customOutlineBorder,
                             modifier = Modifier.weight(1f)
                         ) {
-                            Icon(Icons.Default.CalendarMonth, contentDescription = null)
+                            Icon(painter = painterResource(id = LucideIcons.CalendarClock), contentDescription = null)
                             Spacer(modifier = Modifier.width(4.dp))
                             Text(stringResource(R.string.date_to_prefix, toDate.format(DateTimeFormatter.ISO_LOCAL_DATE)))
                         }
@@ -945,7 +1103,7 @@ fun AdvancedReportTab(
                         icon = {}
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.AutoMirrored.Filled.List, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Icon(painter = painterResource(id = LucideIcons.List), contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(4.dp))
                             Text(stringResource(R.string.view_list), style = MaterialTheme.typography.labelSmall)
                         }
@@ -957,7 +1115,7 @@ fun AdvancedReportTab(
                         icon = {}
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.PieChart, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Icon(painter = painterResource(id = LucideIcons.ChartPie), contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(4.dp))
                             Text(stringResource(R.string.view_donut), style = MaterialTheme.typography.labelSmall)
                         }
@@ -969,7 +1127,7 @@ fun AdvancedReportTab(
                         icon = {}
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.BarChart, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Icon(painter = painterResource(id = LucideIcons.ChartColumn), contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(4.dp))
                             Text(stringResource(R.string.view_bar), style = MaterialTheme.typography.labelSmall)
                         }
@@ -977,12 +1135,12 @@ fun AdvancedReportTab(
                 }
             }
         }
+    }
 
-        Spacer(modifier = Modifier.height(10.dp))
-
-        // Dynamic Display Rendering based on Display Mode
-        when (displayMode) {
-            "donut" -> {
+    // Dynamic Display Rendering based on Display Mode
+    when (displayMode) {
+        "donut" -> {
+            item {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1018,10 +1176,15 @@ fun AdvancedReportTab(
                             val strokeWidth = 28.dp.toPx()
 
                             reportRows.forEach { slice ->
+                                val sweep = if (isColorblind && reportRows.size > 1) {
+                                    (slice.sweepAngle - 2f).coerceAtLeast(0.5f)
+                                } else {
+                                    slice.sweepAngle
+                                }
                                 drawArc(
                                     color = slice.color,
                                     startAngle = slice.startAngle - 90f,
-                                    sweepAngle = slice.sweepAngle,
+                                    sweepAngle = sweep,
                                     useCenter = false,
                                     style = Stroke(width = strokeWidth)
                                 )
@@ -1039,7 +1202,9 @@ fun AdvancedReportTab(
                     }
                 }
             }
-            "bar" -> {
+        }
+        "bar" -> {
+            item {
                 val maxAmt = reportRows.maxOfOrNull { it.amount } ?: 1.0
                 Column(modifier = Modifier.fillMaxWidth().height(180.dp)) {
                     Canvas(
@@ -1109,67 +1274,63 @@ fun AdvancedReportTab(
                 }
             }
         }
+    }
 
-        // List View of Items
-        LazyColumn(
-            modifier = Modifier.fillMaxWidth().weight(1f),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+    // List View of Items
+    items(reportRows) { row ->
+        val isBarSelected = displayMode == "bar" && selectedBarLabel == row.label
+
+        Card(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable {
+                    if (displayMode == "bar") {
+                        selectedBarLabel = if (selectedBarLabel == row.label) null else row.label
+                    } else {
+                        selectedRowForDetail = row
+                    }
+                },
+            colors = CardDefaults.cardColors(
+                containerColor = if (isBarSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant
+            )
         ) {
-            items(reportRows) { row ->
-                val isBarSelected = displayMode == "bar" && selectedBarLabel == row.label
-
-                Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable {
-                            if (displayMode == "bar") {
-                                selectedBarLabel = if (selectedBarLabel == row.label) null else row.label
-                            } else {
-                                selectedRowForDetail = row
-                            }
-                        },
-                    colors = CardDefaults.cardColors(
-                        containerColor = if (isBarSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant
-                    )
+            Column(modifier = Modifier.padding(12.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column(modifier = Modifier.padding(12.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Row(
-                                modifier = Modifier.weight(1f),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(12.dp)
-                                        .background(row.color, shape = MaterialTheme.shapes.extraSmall)
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(
-                                    text = row.label,
-                                    fontWeight = if (isBarSelected) FontWeight.Bold else FontWeight.SemiBold,
-                                    style = MaterialTheme.typography.bodyMedium
-                                )
-                            }
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = "${CurrencyFormatter.format(row.amount, currency)} (${String.format("%.1f", row.percentage * 100)}%)",
-                                fontWeight = FontWeight.SemiBold,
-                                style = MaterialTheme.typography.bodyMedium,
-                                softWrap = false
-                            )
-                        }
-                        Spacer(modifier = Modifier.height(6.dp))
-                        LinearProgressIndicator(
-                            progress = { row.percentage.toFloat() },
-                            modifier = Modifier.fillMaxWidth().height(6.dp)
+                    Row(
+                        modifier = Modifier.weight(1f),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(12.dp)
+                                .background(row.color, shape = MaterialTheme.shapes.extraSmall)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = row.label,
+                            fontWeight = if (isBarSelected) FontWeight.Bold else FontWeight.SemiBold,
+                            style = MaterialTheme.typography.bodyMedium
                         )
                     }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "${CurrencyFormatter.format(row.amount, currency)} (${String.format("%.1f", row.percentage * 100)}%)",
+                        fontWeight = FontWeight.SemiBold,
+                        style = MaterialTheme.typography.bodyMedium,
+                        softWrap = false
+                    )
                 }
+                Spacer(modifier = Modifier.height(6.dp))
+                LinearProgressIndicator(
+                    progress = { row.percentage.toFloat() },
+                    modifier = Modifier.fillMaxWidth().height(6.dp)
+                )
             }
         }
     }
+}
 }

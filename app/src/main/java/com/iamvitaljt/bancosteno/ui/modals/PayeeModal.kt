@@ -1,20 +1,16 @@
 package com.iamvitaljt.bancosteno.ui.modals
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.ArrowDropDown
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.SortByAlpha
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -23,6 +19,7 @@ import androidx.compose.ui.window.PopupProperties
 import com.iamvitaljt.bancosteno.R
 import com.iamvitaljt.bancosteno.data.model.Category
 import com.iamvitaljt.bancosteno.data.model.Payee
+import com.iamvitaljt.bancosteno.ui.theme.LucideIcons
 import com.iamvitaljt.bancosteno.data.model.Transaction
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -35,10 +32,62 @@ fun PayeeModal(
     onDeletePayee: (Int) -> Unit,
     onDismiss: () -> Unit
 ) {
+    AlertDialog(
+        properties = DialogProperties(dismissOnClickOutside = false, dismissOnBackPress = true),
+        onDismissRequest = onDismiss,
+        modifier = Modifier.fillMaxWidth(),
+        title = {
+            Text(
+                text = stringResource(R.string.payees_title),
+                fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.titleLarge
+            )
+        },
+        text = {
+            PayeeManagementContent(
+                payees = payees,
+                categories = categories,
+                onSavePayee = onSavePayee,
+                onSaveCategory = onSaveCategory,
+                onDeletePayee = onDeletePayee,
+                modifier = Modifier.fillMaxWidth().heightIn(max = 480.dp)
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.close))
+            }
+        }
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun PayeeManagementContent(
+    payees: List<Payee>,
+    categories: List<Category>,
+    onSavePayee: (Payee) -> Unit,
+    onSaveCategory: (Category) -> Category,
+    onDeletePayee: (Int) -> Unit,
+    modifier: Modifier = Modifier.fillMaxSize(),
+    closeFormTrigger: Int = 0,
+    onFormOpenChanged: (Boolean) -> Unit = {}
+) {
     var selectedPayee by remember { mutableStateOf<Payee?>(null) }
     var sortMode by remember { mutableStateOf(0) } // 0 = original, 1 = A-Z, 2 = Z-A
     var editingPayee by remember { mutableStateOf<Payee?>(null) }
     var showForm by remember { mutableStateOf(false) }
+
+    LaunchedEffect(closeFormTrigger) {
+        if (closeFormTrigger > 0) {
+            showForm = false
+        }
+    }
+
+    LaunchedEffect(showForm) {
+        onFormOpenChanged(showForm)
+    }
+
 
     var name by remember { mutableStateOf("") }
     var categoryText by remember { mutableStateOf("") }
@@ -72,19 +121,7 @@ fun PayeeModal(
         Transaction.PAYMODE_DEPOSIT to stringResource(R.string.paymode_deposit)
     )
 
-    AlertDialog(
-        properties = DialogProperties(dismissOnClickOutside = false, dismissOnBackPress = true),
-        onDismissRequest = onDismiss,
-        modifier = Modifier.fillMaxWidth(),
-        title = {
-            Text(
-                text = stringResource(R.string.payees_title),
-                fontWeight = FontWeight.Bold,
-                style = MaterialTheme.typography.titleLarge
-            )
-        },
-        text = {
-            Box(modifier = Modifier.fillMaxWidth().heightIn(max = 480.dp)) {
+    Box(modifier = modifier) {
                 if (showForm) {
                     Column(
                         modifier = Modifier.fillMaxWidth(),
@@ -109,7 +146,7 @@ fun PayeeModal(
                                 label = { Text(stringResource(R.string.default_category)) },
                                 trailingIcon = {
                                     IconButton(onClick = { expandedCatMenu = !expandedCatMenu }) {
-                                        Icon(Icons.Default.ArrowDropDown, contentDescription = null)
+                                        Icon(painter = painterResource(id = LucideIcons.ChevronDown), contentDescription = null)
                                     }
                                 },
                                 modifier = Modifier.fillMaxWidth()
@@ -214,40 +251,53 @@ fun PayeeModal(
                 } else {
                     Column(modifier = Modifier.fillMaxWidth()) {
                         // Action Toolbar Icons
+                        val buttonBorder = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(4.dp),
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            IconButton(onClick = { openForm(null) }) {
-                                Icon(Icons.Default.Add, contentDescription = stringResource(R.string.add))
-                            }
-                            IconButton(
-                                enabled = selectedPayee != null,
-                                onClick = { openForm(selectedPayee) }
+                            OutlinedIconButton(
+                                onClick = { openForm(null) },
+                                modifier = Modifier.size(40.dp),
+                                border = buttonBorder
                             ) {
-                                Icon(Icons.Default.Edit, contentDescription = stringResource(R.string.edit))
+                                Icon(painter = painterResource(id = LucideIcons.Plus), contentDescription = stringResource(R.string.add), modifier = Modifier.size(20.dp))
                             }
-                            IconButton(
+                            OutlinedIconButton(
+                                enabled = selectedPayee != null,
+                                onClick = { openForm(selectedPayee) },
+                                modifier = Modifier.size(40.dp),
+                                border = buttonBorder
+                            ) {
+                                Icon(painter = painterResource(id = LucideIcons.Pencil), contentDescription = stringResource(R.string.edit), modifier = Modifier.size(20.dp))
+                            }
+                            OutlinedIconButton(
                                 enabled = selectedPayee != null,
                                 onClick = {
                                     selectedPayee?.let { onDeletePayee(it.key) }
                                     selectedPayee = null
-                                }
+                                },
+                                modifier = Modifier.size(40.dp),
+                                border = buttonBorder
                             ) {
                                 Icon(
-                                    Icons.Default.Delete,
+                                    painter = painterResource(id = LucideIcons.Trash),
                                     contentDescription = stringResource(R.string.delete),
-                                    tint = if (selectedPayee != null) MaterialTheme.colorScheme.error else Color.Gray
+                                    tint = if (selectedPayee != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f),
+                                    modifier = Modifier.size(20.dp)
                                 )
                             }
-                            IconButton(
-                                onClick = { sortMode = (sortMode + 1) % 3 }
+                            OutlinedIconButton(
+                                onClick = { sortMode = (sortMode + 1) % 3 },
+                                modifier = Modifier.size(40.dp),
+                                border = buttonBorder
                             ) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Icon(
-                                        imageVector = Icons.Default.SortByAlpha,
+                                        painter = painterResource(id = if (sortMode == 2) LucideIcons.ArrowUpAZ else LucideIcons.ArrowDownAZ),
                                         contentDescription = "Ordenar",
-                                        tint = if (sortMode != 0) MaterialTheme.colorScheme.primary else Color.Gray
+                                        tint = if (sortMode != 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                                        modifier = Modifier.size(20.dp)
                                     )
                                     if (sortMode != 0) {
                                         Text(
@@ -311,13 +361,4 @@ fun PayeeModal(
                     }
                 }
             }
-        },
-        confirmButton = {
-            if (!showForm) {
-                TextButton(onClick = onDismiss) {
-                    Text(stringResource(R.string.close))
-                }
-            }
-        }
-    )
 }

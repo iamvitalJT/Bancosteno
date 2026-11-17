@@ -45,3 +45,40 @@ fun AppDatePickerDialog(
         DatePicker(state = datePickerState)
     }
 }
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun AppTimePickerDialog(
+    initialHour: Int = 9,
+    initialMinute: Int = 0,
+    onTimeSelected: (java.time.LocalTime) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val timePickerState = rememberTimePickerState(
+        initialHour = initialHour,
+        initialMinute = initialMinute,
+        is24Hour = false
+    )
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    onTimeSelected(java.time.LocalTime.of(timePickerState.hour, timePickerState.minute))
+                    onDismiss()
+                }
+            ) {
+                Text("Aceptar")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancelar")
+            }
+        },
+        text = {
+            TimePicker(state = timePickerState)
+        }
+    )
+}

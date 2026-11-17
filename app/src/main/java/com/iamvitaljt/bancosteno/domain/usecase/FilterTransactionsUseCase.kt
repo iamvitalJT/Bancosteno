@@ -126,6 +126,12 @@ object FilterTransactionsUseCase {
                 return@filter false
             }
 
+            if (filterState.accountEnabled && filterState.selectedAccountIds.isNotEmpty()) {
+                val matches = ope.account in filterState.selectedAccountIds
+                val pass = if (filterState.accountIsInclude) matches else !matches
+                if (!pass) return@filter false
+            }
+
             // Exception: Mostrar Siempre
             val isAlwaysReminder = filterState.showAlwaysReminders && ope.hasReminder
             val isAlwaysEmpty = filterState.showAlwaysEmpty && ope.st == Transaction.STATUS_VOID

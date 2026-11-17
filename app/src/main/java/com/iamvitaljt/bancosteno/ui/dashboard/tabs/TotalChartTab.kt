@@ -7,10 +7,6 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.FilterList
-import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -19,6 +15,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -31,6 +28,9 @@ import com.iamvitaljt.bancosteno.data.model.Payee
 import com.iamvitaljt.bancosteno.data.model.Transaction
 import com.iamvitaljt.bancosteno.domain.usecase.RataDieConverter
 import com.iamvitaljt.bancosteno.domain.util.CurrencyFormatter
+import com.iamvitaljt.bancosteno.ui.theme.LucideIcons
+import com.iamvitaljt.bancosteno.ui.theme.LocalColorblindMode
+import com.iamvitaljt.bancosteno.ui.theme.DaltonicCategoryColors
 import java.time.LocalDate
 import kotlin.math.abs
 import kotlin.math.atan2
@@ -65,6 +65,7 @@ fun TotalChartTab(
     var chartGroupByMode by remember { mutableStateOf("category") } // "category", "payee", "account"
     var showFilterModal by remember { mutableStateOf(false) }
     var selectedParentCategory by remember { mutableStateOf<Category?>(null) }
+    val isColorblind = LocalColorblindMode.current
 
     // Date and Reminder filtering based on selectedInterval and includeReminders
     val filteredTransactions = remember(transactions, selectedInterval, includeReminders) {
@@ -119,7 +120,7 @@ fun TotalChartTab(
     }
 
     // Main Data Calculation based on chartGroupByMode
-    val rootSlices = remember(categories, payees, accounts, filteredTransactions, chartType, chartGroupByMode) {
+    val rootSlices = remember(categories, payees, accounts, filteredTransactions, chartType, chartGroupByMode, isColorblind) {
         val totals = mutableMapOf<Int, Double>()
 
         filteredTransactions.forEach { ope ->
@@ -158,6 +159,7 @@ fun TotalChartTab(
 
         val totalMagnitudeSum = totals.values.sumOf { abs(it) }
         val sortedList = totals.toList().sortedByDescending { abs(it.second) }
+        val colorPalette = if (isColorblind) DaltonicCategoryColors else CHART_COLORS
 
         sortedList.mapIndexed { index, (itemId, amt) ->
             val catObj = when (chartGroupByMode) {
@@ -174,13 +176,13 @@ fun TotalChartTab(
                 }
             }
             val pct = if (totalMagnitudeSum > 0) abs(amt) / totalMagnitudeSum else 0.0
-            val color = CHART_COLORS[index % CHART_COLORS.size]
+            val color = colorPalette[index % colorPalette.size]
             ChartSlice(catObj, amt, pct, color)
         }
     }
 
     // Subcategories Data Calculation when selectedParentCategory != null and chartGroupByMode == "category"
-    val subSlices = remember(categories, filteredTransactions, chartType, selectedParentCategory, chartGroupByMode) {
+    val subSlices = remember(categories, filteredTransactions, chartType, selectedParentCategory, chartGroupByMode, isColorblind) {
         if (selectedParentCategory == null || chartGroupByMode != "category") emptyList()
         else {
             val parentId = selectedParentCategory!!.key
@@ -213,11 +215,12 @@ fun TotalChartTab(
 
             val totalSubMagnitudeSum = subTotals.values.sumOf { abs(it) }
             val sortedList = subTotals.toList().sortedByDescending { abs(it.second) }
+            val colorPalette = if (isColorblind) DaltonicCategoryColors else CHART_COLORS
 
             sortedList.mapIndexed { index, (catId, amt) ->
                 val catObj = categories.find { it.key == catId } ?: Category(key = catId, name = "General")
                 val pct = if (totalSubMagnitudeSum > 0) abs(amt) / totalSubMagnitudeSum else 0.0
-                val color = CHART_COLORS[index % CHART_COLORS.size]
+                val color = colorPalette[index % colorPalette.size]
                 ChartSlice(catObj, amt, pct, color)
             }
         }
@@ -289,7 +292,7 @@ fun TotalChartTab(
                 onClick = { showFilterModal = true },
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
             ) {
-                Icon(Icons.Default.FilterList, contentDescription = null, modifier = Modifier.size(18.dp))
+                Icon(painter = painterResource(id = LucideIcons.ListFilter), contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(text = stringResource(R.string.filter_button))
             }
@@ -304,7 +307,7 @@ fun TotalChartTab(
                 modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
             ) {
                 IconButton(onClick = { selectedParentCategory = null }) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Volver")
+                    Icon(painter = painterResource(id = LucideIcons.ChevronLeft), contentDescription = "Volver")
                 }
                 Spacer(modifier = Modifier.width(4.dp))
                 Text(
@@ -362,10 +365,15 @@ fun TotalChartTab(
 
                     currentSlices.forEach { slice ->
                         val sweepAngle = (slice.percentage * 360f).toFloat()
+                        val drawnSweep = if (isColorblind && currentSlices.size > 1) {
+                            (sweepAngle - 2f).coerceAtLeast(0.5f)
+                        } else {
+                            sweepAngle
+                        }
                         drawArc(
                             color = slice.color,
                             startAngle = startAngle,
-                            sweepAngle = sweepAngle,
+                            sweepAngle = drawnSweep,
                             useCenter = false,
                             style = Stroke(width = strokeWidth)
                         )
@@ -524,7 +532,7 @@ fun TotalChartTab(
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Icon(
-                            imageVector = Icons.Default.Notifications,
+                            painter = painterResource(id = LucideIcons.Bell),
                             contentDescription = null,
                             tint = Color(0xFFFFC107)
                         )

@@ -22,6 +22,11 @@ enum class DateIntervalType {
 }
 
 data class TransactionFilterState(
+    // 0. Cuenta
+    val accountEnabled: Boolean = false,
+    val accountIsInclude: Boolean = true,
+    val selectedAccountIds: Set<Int> = emptySet(),
+
     // 1. Fecha
     val dateEnabled: Boolean = false,
     val dateIsInclude: Boolean = true,
@@ -76,7 +81,7 @@ data class TransactionFilterState(
     val showAlwaysEmpty: Boolean = false     // Vacío / Anulado (st == 3)
 ) {
     val isAnyFilterActive: Boolean
-        get() = dateEnabled || typeEnabled || statusEnabled || payeeEnabled ||
+        get() = accountEnabled || dateEnabled || typeEnabled || statusEnabled || payeeEnabled ||
                 categoryEnabled || tagEnabled || amountEnabled || textEnabled ||
                 showAlwaysReminders || showAlwaysEmpty
 }

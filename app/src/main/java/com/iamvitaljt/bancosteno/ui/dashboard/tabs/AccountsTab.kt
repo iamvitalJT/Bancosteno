@@ -1,11 +1,22 @@
 package com.iamvitaljt.bancosteno.ui.dashboard.tabs
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -14,8 +25,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalFocusManager
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import com.iamvitaljt.bancosteno.R
 import com.iamvitaljt.bancosteno.data.model.Account
 import com.iamvitaljt.bancosteno.data.model.Category
@@ -28,6 +42,7 @@ import com.iamvitaljt.bancosteno.domain.usecase.FilterTransactionsUseCase
 import com.iamvitaljt.bancosteno.domain.usecase.RataDieConverter
 import com.iamvitaljt.bancosteno.domain.model.TransactionFilterState
 import com.iamvitaljt.bancosteno.ui.dashboard.tabs.components.FilterModal
+import com.iamvitaljt.bancosteno.ui.theme.LucideIcons
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -38,6 +53,9 @@ fun AccountsTab(
     transactions: List<Transaction>,
     currency: Currency,
     allowEditReconciled: Boolean = false,
+    externalFilterState: TransactionFilterState? = null,
+    externalAccountKey: Int? = null,
+    filterTrigger: Int = 0,
     onAddTransaction: (defaultAccountKey: Int) -> Unit,
     onEditTransaction: (Transaction) -> Unit,
     onInheritTransaction: (Transaction) -> Unit,
@@ -54,10 +72,41 @@ fun AccountsTab(
     var searchQuery by remember { mutableStateOf("") }
     var filterState by remember { mutableStateOf(TransactionFilterState()) }
     var showFilterModal by remember { mutableStateOf(false) }
-    var selectedTransaction by remember { mutableStateOf<Transaction?>(null) }
+    var selectedTransactionKey by remember { mutableStateOf<Int?>(null) }
 
-    val activeAccount = remember(accounts, selectedAccountKey) {
-        accounts.find { it.key == selectedAccountKey }
+    val incomeColor = if (isSystemInDarkTheme()) Color(0xFF4CAF50) else Color(0xFF2E7D32)
+    val expenseColor = if (isSystemInDarkTheme()) Color(0xFFEF5350) else Color(0xFFD32F2F)
+
+    LaunchedEffect(filterTrigger) {
+        if (filterTrigger > 0) {
+            val baseState = externalFilterState ?: TransactionFilterState()
+            filterState = if (externalAccountKey != null) {
+                baseState.copy(
+                    accountEnabled = true,
+                    accountIsInclude = true,
+                    selectedAccountIds = setOf(externalAccountKey)
+                )
+            } else {
+                baseState
+            }
+            selectedAccountKey = externalAccountKey
+            searchQuery = ""
+            selectedTransactionKey = null
+        }
+    }
+
+    val selectedTransaction = remember(selectedTransactionKey, transactions) {
+        transactions.find { it.key == selectedTransactionKey }
+    }
+
+    val activeAccount = remember(accounts, selectedAccountKey, filterState.accountEnabled, filterState.selectedAccountIds) {
+        if (selectedAccountKey != null) {
+            accounts.find { it.key == selectedAccountKey }
+        } else if (filterState.accountEnabled && filterState.selectedAccountIds.size == 1) {
+            accounts.find { it.key == filterState.selectedAccountIds.first() }
+        } else {
+            null
+        }
     }
 
     val runningBalances = remember(activeAccount, transactions) {
@@ -75,60 +124,30 @@ fun AccountsTab(
         )
     }
 
-    Column(
+    var reorderedTransactions by remember(filteredTransactions) { mutableStateOf(filteredTransactions) }
+    LaunchedEffect(filteredTransactions) {
+        reorderedTransactions = filteredTransactions
+    }
+    val coroutineScope = rememberCoroutineScope()
+    val listState = rememberLazyListState()
+    var upBlocked by remember { mutableStateOf(false) }
+    var downBlocked by remember { mutableStateOf(false) }
+
+    Box(
         modifier = Modifier
             .fillMaxSize()
-            .padding(12.dp)
-    ) {
-        // Account Selector & Search Bar Row
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            // Account Dropdown
-            var expandedAccountDropdown by remember { mutableStateOf(false) }
-            val accountLabel = activeAccount?.name ?: stringResource(R.string.all_accounts)
-
-            ExposedDropdownMenuBox(
-                expanded = expandedAccountDropdown,
-                onExpandedChange = { expandedAccountDropdown = !expandedAccountDropdown },
-                modifier = Modifier.weight(1f)
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null
             ) {
-                OutlinedTextField(
-                    value = accountLabel,
-                    onValueChange = {},
-                    readOnly = true,
-                    label = { Text(stringResource(R.string.account)) },
-                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedAccountDropdown) },
-                    modifier = Modifier.fillMaxWidth().menuAnchor()
-                )
-                ExposedDropdownMenu(
-                    expanded = expandedAccountDropdown,
-                    onDismissRequest = { expandedAccountDropdown = false }
-                ) {
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.all_accounts)) },
-                        onClick = {
-                            selectedAccountKey = null
-                            expandedAccountDropdown = false
-                        }
-                    )
-                    accounts.forEach { acc ->
-                        DropdownMenuItem(
-                            text = { Text(acc.name) },
-                            onClick = {
-                                selectedAccountKey = acc.key
-                                expandedAccountDropdown = false
-                            }
-                        )
-                    }
-                }
+                focusManager.clearFocus()
             }
-        }
-
-        Spacer(modifier = Modifier.height(8.dp))
-
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 0.dp)
+        ) {
         // Search Query Box + Filter Button (Badge) + Broom Button
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -139,7 +158,17 @@ fun AccountsTab(
                 value = searchQuery,
                 onValueChange = { searchQuery = it },
                 label = { Text(stringResource(R.string.search)) },
-                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                leadingIcon = { Icon(painter = painterResource(id = LucideIcons.Search), contentDescription = null) },
+                trailingIcon = {
+                    if (searchQuery.isNotEmpty()) {
+                        IconButton(onClick = { searchQuery = "" }) {
+                            Icon(
+                                painter = painterResource(id = LucideIcons.X),
+                                contentDescription = stringResource(R.string.clear_search)
+                            )
+                        }
+                    }
+                },
                 modifier = Modifier.weight(1f)
             )
 
@@ -150,14 +179,14 @@ fun AccountsTab(
                         badge = { Badge { Text("•") } }
                     ) {
                         Icon(
-                            painter = painterResource(id = R.drawable.ic_filter_funnel),
+                            painter = painterResource(id = LucideIcons.Filter),
                             contentDescription = stringResource(R.string.filter_button),
                             modifier = Modifier.size(24.dp)
                         )
                     }
                 } else {
                     Icon(
-                        painter = painterResource(id = R.drawable.ic_filter_funnel),
+                        painter = painterResource(id = LucideIcons.Filter),
                         contentDescription = stringResource(R.string.filter_button),
                         modifier = Modifier.size(24.dp)
                     )
@@ -169,13 +198,12 @@ fun AccountsTab(
                 onClick = {
                     searchQuery = ""
                     filterState = TransactionFilterState()
-                    selectedTransaction = null
+                    selectedTransactionKey = null
                 }
             ) {
                 Icon(
-                    painter = painterResource(id = R.drawable.ic_broom),
+                    painter = painterResource(id = LucideIcons.BrushCleaning),
                     contentDescription = stringResource(R.string.clear_filters),
-                    tint = Color.Unspecified,
                     modifier = Modifier.size(24.dp)
                 )
             }
@@ -183,31 +211,28 @@ fun AccountsTab(
 
         Spacer(modifier = Modifier.height(8.dp))
 
-        // Action Buttons Row: Add, Inherit, Edit, Delete
+        // Action Buttons Row: Inherit, Edit, Delete (all with icon + text), plus ArrowUp and ArrowDown (icons only)
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            ElevatedButton(onClick = { onAddTransaction(activeAccount?.key ?: 0) }) {
-                Icon(Icons.Default.Add, contentDescription = null)
-                Spacer(modifier = Modifier.width(4.dp))
-                Text(stringResource(R.string.add))
-            }
+            val isReconciled = selectedTransaction?.st == Transaction.STATUS_RECONCILED
+            val canModifyReconciled = !isReconciled || allowEditReconciled
+
+            val buttonBorder = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
 
             OutlinedButton(
                 enabled = selectedTransaction != null,
-                onClick = {
-                    selectedTransaction?.let { onInheritTransaction(it) }
-                }
+                onClick = { selectedTransaction?.let { onInheritTransaction(it) } },
+                modifier = Modifier.weight(1f),
+                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp),
+                border = buttonBorder
             ) {
-                Icon(Icons.Default.ContentCopy, contentDescription = null)
+                Icon(painter = painterResource(id = LucideIcons.Copy), contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(modifier = Modifier.width(4.dp))
-                Text(stringResource(R.string.inherit))
+                Text(stringResource(R.string.inherit), maxLines = 1, style = MaterialTheme.typography.labelMedium)
             }
-
-            val isReconciled = selectedTransaction?.st == Transaction.STATUS_RECONCILED
-            val canModifyReconciled = !isReconciled || allowEditReconciled
 
             OutlinedButton(
                 enabled = selectedTransaction != null && canModifyReconciled,
@@ -217,13 +242,18 @@ fun AccountsTab(
                             onEditTransaction(it)
                         }
                     }
-                }
+                },
+                modifier = Modifier.weight(1f),
+                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp),
+                border = buttonBorder
             ) {
                 Icon(
-                    imageVector = if (isReconciled && !allowEditReconciled) Icons.Default.Lock else Icons.Default.Edit,
-                    contentDescription = stringResource(R.string.edit),
-                    tint = if (selectedTransaction != null && canModifyReconciled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
+                    painter = painterResource(id = if (isReconciled && !allowEditReconciled) LucideIcons.Lock else LucideIcons.Pencil),
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp)
                 )
+                Spacer(modifier = Modifier.width(4.dp))
+                Text(stringResource(R.string.edit), maxLines = 1, style = MaterialTheme.typography.labelMedium)
             }
 
             OutlinedButton(
@@ -232,15 +262,107 @@ fun AccountsTab(
                     selectedTransaction?.let {
                         if (!isReconciled || allowEditReconciled) {
                             onDeleteTransaction(it.key)
-                            selectedTransaction = null
+                            selectedTransactionKey = null
                         }
                     }
-                }
+                },
+                modifier = Modifier.weight(1f),
+                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp),
+                border = buttonBorder,
+                colors = ButtonDefaults.outlinedButtonColors(
+                    contentColor = MaterialTheme.colorScheme.error
+                )
             ) {
                 Icon(
-                    imageVector = if (isReconciled && !allowEditReconciled) Icons.Default.Lock else Icons.Default.Delete,
-                    contentDescription = stringResource(R.string.delete),
+                    painter = painterResource(id = if (isReconciled && !allowEditReconciled) LucideIcons.Lock else LucideIcons.Trash),
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp),
                     tint = if (selectedTransaction != null && canModifyReconciled) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
+                )
+                Spacer(modifier = Modifier.width(4.dp))
+                Text(stringResource(R.string.delete), maxLines = 1, style = MaterialTheme.typography.labelMedium)
+            }
+
+            // Arrow Up Button (moves transaction up 1 spot)
+            OutlinedIconButton(
+                enabled = selectedTransaction != null,
+                onClick = {
+                    val idx = reorderedTransactions.indexOfFirst { it.key == selectedTransactionKey }
+                    if (idx > 0) {
+                        val targetIdx = idx - 1
+                        val list = reorderedTransactions.toMutableList()
+                        val temp = list[idx]
+                        list[idx] = list[targetIdx]
+                        list[targetIdx] = temp
+                        reorderedTransactions = list
+
+                        // Only scroll up if targetIdx is no longer visible at the top of the screen
+                        val visibleItems = listState.layoutInfo.visibleItemsInfo
+                        val targetItemInfo = visibleItems.find { it.index == targetIdx }
+                        val isTargetVisible = targetItemInfo != null && (targetItemInfo.offset + targetItemInfo.size > listState.layoutInfo.viewportStartOffset + 24)
+                        if (!isTargetVisible && !(targetIdx == 0 && listState.firstVisibleItemIndex == 0)) {
+                            coroutineScope.launch {
+                                listState.animateScrollToItem(targetIdx)
+                            }
+                        }
+                    } else {
+                        upBlocked = true
+                        coroutineScope.launch {
+                            delay(600)
+                            upBlocked = false
+                        }
+                    }
+                },
+                modifier = Modifier.size(40.dp),
+                border = buttonBorder
+            ) {
+                Icon(
+                    painter = painterResource(id = if (upBlocked) LucideIcons.X else LucideIcons.ArrowUp),
+                    contentDescription = "Subir orden",
+                    tint = if (upBlocked) MaterialTheme.colorScheme.error else if (selectedTransaction != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f),
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+
+            // Arrow Down Button (moves transaction down 1 spot)
+            OutlinedIconButton(
+                enabled = selectedTransaction != null,
+                onClick = {
+                    val idx = reorderedTransactions.indexOfFirst { it.key == selectedTransactionKey }
+                    if (idx in 0 until reorderedTransactions.lastIndex) {
+                        val targetIdx = idx + 1
+                        val list = reorderedTransactions.toMutableList()
+                        val temp = list[idx]
+                        list[idx] = list[targetIdx]
+                        list[targetIdx] = temp
+                        reorderedTransactions = list
+
+                        // Only scroll down if targetIdx is no longer visible on screen
+                        val visibleItems = listState.layoutInfo.visibleItemsInfo
+                        val isTargetVisible = visibleItems.any {
+                            it.index == targetIdx && (it.offset + it.size) <= listState.layoutInfo.viewportEndOffset
+                        }
+                        if (!isTargetVisible) {
+                            coroutineScope.launch {
+                                listState.animateScrollToItem(targetIdx)
+                            }
+                        }
+                    } else {
+                        downBlocked = true
+                        coroutineScope.launch {
+                            delay(600)
+                            downBlocked = false
+                        }
+                    }
+                },
+                modifier = Modifier.size(40.dp),
+                border = buttonBorder
+            ) {
+                Icon(
+                    painter = painterResource(id = if (downBlocked) LucideIcons.X else LucideIcons.ArrowDown),
+                    contentDescription = "Bajar orden",
+                    tint = if (downBlocked) MaterialTheme.colorScheme.error else if (selectedTransaction != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f),
+                    modifier = Modifier.size(20.dp)
                 )
             }
         }
@@ -249,10 +371,12 @@ fun AccountsTab(
 
         // Transaction List with Running Balance Column
         LazyColumn(
+            state = listState,
             modifier = Modifier.fillMaxWidth().weight(1f),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+            contentPadding = PaddingValues(bottom = 76.dp)
         ) {
-            items(filteredTransactions) { ope ->
+            items(reorderedTransactions, key = { it.key }) { ope ->
                 val isSelected = selectedTransaction?.key == ope.key
                 val dateStr = RataDieConverter.fromRataDie(ope.date).toString()
                 val payeeName = payees.find { it.key == ope.payee }?.name ?: ""
@@ -264,8 +388,28 @@ fun AccountsTab(
                 Card(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .animateItem(
+                            placementSpec = spring(
+                                dampingRatio = Spring.DampingRatioLowBouncy,
+                                stiffness = Spring.StiffnessLow
+                            )
+                        )
                         .clickable {
-                            selectedTransaction = if (isSelected) null else ope
+                            if (isSelected) {
+                                selectedTransactionKey = null
+                            } else {
+                                selectedTransactionKey = ope.key
+                                val currentIdx = reorderedTransactions.indexOfFirst { it.key == ope.key }
+                                if (currentIdx >= 0) {
+                                    coroutineScope.launch {
+                                        val visible = listState.layoutInfo.visibleItemsInfo
+                                        val isFullyVisible = visible.any { it.index == currentIdx && it.offset >= 0 && (it.offset + it.size) <= listState.layoutInfo.viewportEndOffset }
+                                        if (!isFullyVisible) {
+                                            listState.animateScrollToItem(currentIdx)
+                                        }
+                                    }
+                                }
+                            }
                         },
                     colors = CardDefaults.cardColors(
                         containerColor = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant
@@ -283,7 +427,7 @@ fun AccountsTab(
                                 Text(text = accName, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 if (ope.hasReminder) {
                                     Spacer(modifier = Modifier.width(4.dp))
-                                    Icon(Icons.Default.Notifications, contentDescription = null, modifier = Modifier.size(14.dp), tint = MaterialTheme.colorScheme.primary)
+                                    Icon(painter = painterResource(id = LucideIcons.Bell), contentDescription = null, modifier = Modifier.size(14.dp), tint = MaterialTheme.colorScheme.primary)
                                 }
                             }
                             Text(
@@ -300,7 +444,7 @@ fun AccountsTab(
                             Text(
                                 text = CurrencyFormatter.format(ope.amount, currency),
                                 fontWeight = FontWeight.Bold,
-                                color = if (ope.amount < 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+                                color = if (ope.amount < 0) expenseColor else incomeColor
                             )
                             Text(
                                 text = "${stringResource(R.string.running_balance)}: ${CurrencyFormatter.format(runningBal, currency)}",
@@ -323,9 +467,57 @@ fun AccountsTab(
         }
     }
 
+        AnimatedVisibility(
+            visible = listState.firstVisibleItemIndex > 2,
+            enter = fadeIn() + scaleIn(),
+            exit = fadeOut() + scaleOut(),
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .padding(start = 16.dp, bottom = 16.dp)
+        ) {
+            FloatingActionButton(
+                onClick = {
+                    coroutineScope.launch {
+                        listState.animateScrollToItem(0)
+                    }
+                },
+                containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                shape = CircleShape,
+                modifier = Modifier
+                    .size(54.dp)
+                    .border(1.5.dp, MaterialTheme.colorScheme.primary, CircleShape)
+            ) {
+                Icon(
+                    painter = painterResource(id = LucideIcons.CircleChevronsUp),
+                    contentDescription = stringResource(R.string.scroll_to_top),
+                    modifier = Modifier.size(28.dp)
+                )
+            }
+        }
+
+        val isAtTop = remember {
+            derivedStateOf {
+                listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0
+            }
+        }
+
+        ExtendedFloatingActionButton(
+            onClick = { onAddTransaction(activeAccount?.key ?: 0) },
+            icon = { Icon(painter = painterResource(id = LucideIcons.Plus), contentDescription = null) },
+            text = { Text(stringResource(R.string.add)) },
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(16.dp),
+            containerColor = if (isAtTop.value) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.75f),
+            contentColor = if (isAtTop.value) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.75f)
+        )
+}
+
     if (showFilterModal) {
         FilterModal(
             initialState = filterState,
+            accounts = accounts,
             categories = categories,
             payees = payees,
             transactions = transactions,

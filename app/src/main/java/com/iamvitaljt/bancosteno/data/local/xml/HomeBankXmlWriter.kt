@@ -58,7 +58,10 @@ object HomeBankXmlWriter {
             sb.append("<cat key=\"").append(cat.key).append("\"")
             if (cat.parent != 0) sb.append(" parent=\"").append(cat.parent).append("\"")
             if (flags != 0) sb.append(" flags=\"").append(flags).append("\"")
-            sb.append(" name=\"").append(escapeXml(cat.name)).append("\"/>\n")
+            sb.append(" name=\"").append(escapeXml(cat.name)).append("\"")
+            if (cat.b0 != null) sb.append(" b0=\"").append(formatDouble(cat.b0)).append("\"")
+            if (cat.b1 != null) sb.append(" b1=\"").append(formatDouble(cat.b1)).append("\"")
+            sb.append("/>\n")
         }
 
         // <pay>

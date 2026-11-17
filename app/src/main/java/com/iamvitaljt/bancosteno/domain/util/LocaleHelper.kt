@@ -12,7 +12,10 @@ object LocaleHelper {
             "en" -> LocaleListCompat.forLanguageTags("en")
             else -> LocaleListCompat.getEmptyLocaleList()
         }
-        AppCompatDelegate.setApplicationLocales(appLocales)
+        val currentLocales = AppCompatDelegate.getApplicationLocales()
+        if (currentLocales.toLanguageTags() != appLocales.toLanguageTags()) {
+            AppCompatDelegate.setApplicationLocales(appLocales)
+        }
     }
 
     fun getCurrentLanguageCode(): String {

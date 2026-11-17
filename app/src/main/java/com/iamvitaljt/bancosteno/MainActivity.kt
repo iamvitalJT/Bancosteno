@@ -1,5 +1,6 @@
 package com.iamvitaljt.bancosteno
 
+import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import androidx.activity.compose.BackHandler
@@ -15,7 +16,11 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.iamvitaljt.bancosteno.R
+import com.iamvitaljt.bancosteno.data.local.images.TransactionImageManager
 import com.iamvitaljt.bancosteno.data.local.preferences.AppPreferences
+import com.iamvitaljt.bancosteno.data.local.preferences.UserPreferencesState
+import com.iamvitaljt.bancosteno.ui.components.PreparingDataDialog
+import com.iamvitaljt.bancosteno.ui.components.PreparingEverythingScreen
 import com.iamvitaljt.bancosteno.data.local.saf.StorageManager
 import com.iamvitaljt.bancosteno.data.model.Transaction
 import com.iamvitaljt.bancosteno.data.repository.HomeBankRepository
@@ -26,7 +31,7 @@ import com.iamvitaljt.bancosteno.ui.dashboard.tabs.AccountsTab
 import com.iamvitaljt.bancosteno.ui.dashboard.transaction.AddEditTransactionModal
 import com.iamvitaljt.bancosteno.ui.modals.*
 import com.iamvitaljt.bancosteno.ui.navigation.*
-import com.iamvitaljt.bancosteno.ui.preferences.PreferencesModal
+import com.iamvitaljt.bancosteno.ui.preferences.SettingsScreen
 import com.iamvitaljt.bancosteno.worker.NotificationScheduler
 import com.iamvitaljt.bancosteno.ui.theme.BancostenoTheme
 import kotlinx.coroutines.delay
@@ -37,34 +42,56 @@ class MainActivity : AppCompatActivity() {
 
     private val repository = HomeBankRepository()
     private lateinit var appPreferences: AppPreferences
+    private val pendingIntentUri = mutableStateOf<Uri?>(null)
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        intent.data?.let { uri ->
+            pendingIntentUri.value = uri
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         appPreferences = AppPreferences(applicationContext)
 
+        if (savedInstanceState == null) {
+            intent?.data?.let { uri ->
+                pendingIntentUri.value = uri
+            }
+        }
+
         setContent {
             val scope = rememberCoroutineScope()
 
-            val language by appPreferences.language.collectAsState(initial = "system")
-            val theme by appPreferences.theme.collectAsState(initial = "system")
-            val showWelcomeState by appPreferences.showWelcome.collectAsState(initial = null)
-            val showWelcome = showWelcomeState ?: true
-            val lastFileUri by appPreferences.lastFileUri.collectAsState(initial = null)
-            val tabOrder by appPreferences.tabOrder.collectAsState(initial = AppPreferences.DEFAULT_TAB_ORDER)
-            val chartInterval by appPreferences.chartInterval.collectAsState(initial = "all")
-            val autoSaveEnabled by appPreferences.autoSaveEnabled.collectAsState(initial = false)
-            val autoSaveMode by appPreferences.autoSaveMode.collectAsState(initial = AppPreferences.AUTO_SAVE_MODE_ON_TRANSACTION)
-            val allowEditReconciled by appPreferences.allowEditReconciled.collectAsState(initial = false)
-            val filterShowCleared by appPreferences.filterShowCleared.collectAsState(initial = true)
-            val filterShowReconciled by appPreferences.filterShowReconciled.collectAsState(initial = true)
-            val filterShowToday by appPreferences.filterShowToday.collectAsState(initial = true)
-            val filterGroupByMode by appPreferences.filterGroupByMode.collectAsState(initial = "type")
-            val filterIncludeReminders by appPreferences.filterIncludeReminders.collectAsState(initial = false)
+            val prefsState by appPreferences.userPreferencesState.collectAsState(initial = UserPreferencesState(isReady = false))
 
-            val notificationsEnabled by appPreferences.notificationsEnabled.collectAsState(initial = false)
-            val notifyDayBefore by appPreferences.notifyDayBefore.collectAsState(initial = false)
-            val notificationFrequency by appPreferences.notificationFrequency.collectAsState(initial = 1)
+            val language = prefsState.language
+            val theme = prefsState.theme
+            val showWelcome = prefsState.showWelcome
+            val lastFileUri = prefsState.lastFileUri
+            val tabOrder = prefsState.tabOrder
+            val hiddenTabs = prefsState.hiddenTabs
+            val chartInterval = prefsState.chartInterval
+            val autoSaveEnabled = prefsState.autoSaveEnabled
+            val autoSaveMode = prefsState.autoSaveMode
+            val allowEditReconciled = prefsState.allowEditReconciled
+            val filterShowCleared = prefsState.filterShowCleared
+            val filterShowReconciled = prefsState.filterShowReconciled
+            val filterShowToday = prefsState.filterShowToday
+            val filterGroupByMode = prefsState.filterGroupByMode
+            val filterIncludeReminders = prefsState.filterIncludeReminders
+
+            val notificationsEnabled = prefsState.notificationsEnabled
+            val notifyDayBefore = prefsState.notifyDayBefore
+            val notificationFrequency = prefsState.notificationFrequency
+
+            val hiddenFeaturesUnlocked = prefsState.hiddenFeaturesUnlocked
+            val transactionImagesEnabled = prefsState.transactionImagesEnabled
+            val appPrimaryColor = prefsState.appPrimaryColor
+            val colorblindMode = prefsState.colorblindMode
 
             LaunchedEffect(notificationsEnabled, notificationFrequency) {
                 NotificationScheduler.scheduleNotifications(applicationContext, notificationsEnabled, notificationFrequency)
@@ -73,6 +100,10 @@ class MainActivity : AppCompatActivity() {
             val homeBankData by repository.data.collectAsState()
             val activeUri by repository.activeUri.collectAsState()
             val isDirty by repository.isDirty.collectAsState()
+
+            val transactionImagesFolder = remember(homeBankData.accounts, homeBankData.payees) {
+                TransactionImageManager.getImagesFolder(this@MainActivity, homeBankData.accounts, homeBankData.payees)
+            }
 
             var isJustSaved by remember { mutableStateOf(false) }
             var isLoadingFile by remember { mutableStateOf(false) }
@@ -117,10 +148,7 @@ class MainActivity : AppCompatActivity() {
                 }
             }
 
-            // Dynamic Locale initialization
-            LaunchedEffect(language) {
-                LocaleHelper.setLocale(language)
-            }
+
 
             // Periodic Auto-Save Timer
             LaunchedEffect(autoSaveEnabled, autoSaveMode, activeUri) {
@@ -135,9 +163,10 @@ class MainActivity : AppCompatActivity() {
                 }
             }
 
+            val isAmoled = theme == "amoled"
             val darkTheme = when (theme) {
                 "light" -> false
-                "dark" -> true
+                "dark", "amoled" -> true
                 else -> isSystemInDarkTheme()
             }
 
@@ -165,95 +194,89 @@ class MainActivity : AppCompatActivity() {
                 }
             }
 
-            // Load initial file or fallback to new file
-            LaunchedEffect(Unit) {
-                if (lastFileUri != null) {
-                    loadFileAsync(Uri.parse(lastFileUri))
-                } else {
-                    repository.newFile()
+            var isAppReady by remember { mutableStateOf(false) }
+            val incomingIntentUri by pendingIntentUri
+
+            // Handle incoming file Uri when already running
+            LaunchedEffect(incomingIntentUri) {
+                val uri = incomingIntentUri
+                if (uri != null && isAppReady) {
+                    loadFileAsync(uri) {
+                        pendingIntentUri.value = null
+                    }
+                }
+            }
+
+            // Load initial file and prepare data once preferences are ready
+            LaunchedEffect(prefsState.isReady) {
+                if (prefsState.isReady && !isAppReady) {
+                    val uriToLoad = incomingIntentUri ?: lastFileUri?.let { Uri.parse(it) }
+                    if (uriToLoad != null) {
+                        try {
+                            val parsed = StorageManager.readHomeBankFile(this@MainActivity, uriToLoad)
+                            if (parsed != null) {
+                                repository.loadData(parsed, uriToLoad)
+                                if (incomingIntentUri != null) {
+                                    appPreferences.setLastFileUri(uriToLoad.toString())
+                                    pendingIntentUri.value = null
+                                }
+                            } else {
+                                welcomeError = getString(R.string.welcome_error_uri)
+                                repository.newFile()
+                            }
+                        } catch (e: Exception) {
+                            welcomeError = getString(R.string.welcome_error_uri)
+                            repository.newFile()
+                        }
+                    } else {
+                        repository.newFile()
+                    }
+                    delay(500)
+                    isAppReady = true
                 }
             }
 
             // Modals Visibility State
-            var showWelcomeModal by remember { mutableStateOf(true) }
-            val showWelcomeVisible = (showWelcomeState == true) && showWelcomeModal
+            var showWelcomeModal by remember(isAppReady) { mutableStateOf(showWelcome) }
+            val showWelcomeVisible = isAppReady && showWelcomeModal
 
-            var showPreferencesModal by remember { mutableStateOf(false) }
+            var showSettingsScreen by remember { mutableStateOf(false) }
+            var onSettingsBack by remember { mutableStateOf<(() -> Unit)?>(null) }
             var showInfoModal by remember { mutableStateOf(false) }
             var showExitConfirmationModal by remember { mutableStateOf(false) }
-            var showAccountModal by remember { mutableStateOf(false) }
-            var showPayeeModal by remember { mutableStateOf(false) }
-            var showCategoryModal by remember { mutableStateOf(false) }
-            var showScheduledModal by remember { mutableStateOf(false) }
             var showTransactionModal by remember { mutableStateOf(false) }
             var editingTransaction by remember { mutableStateOf<Transaction?>(null) }
 
-            val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
-
             // Intercept system Back button / swipe gesture
             BackHandler(enabled = true) {
-                if (drawerState.isOpen) {
-                    scope.launch { drawerState.close() }
-                } else if (showTransactionModal) {
-                    showTransactionModal = false
-                } else if (showAccountModal) {
-                    showAccountModal = false
-                } else if (showCategoryModal) {
-                    showCategoryModal = false
-                } else if (showPayeeModal) {
-                    showPayeeModal = false
-                } else if (showScheduledModal) {
-                    showScheduledModal = false
-                } else if (showPreferencesModal) {
-                    showPreferencesModal = false
-                } else if (showInfoModal) {
-                    showInfoModal = false
-                } else if (showWelcomeVisible) {
-                    showWelcomeModal = false
-                } else {
-                    showExitConfirmationModal = true
+                this@MainActivity.window.decorView.post {
+                    if (showSettingsScreen) {
+                        onSettingsBack?.invoke() ?: run { showSettingsScreen = false }
+                    } else if (!isAppReady) {
+                        finish()
+                    } else if (showTransactionModal) {
+                        showTransactionModal = false
+                    } else if (showInfoModal) {
+                        showInfoModal = false
+                    } else if (showWelcomeVisible) {
+                        showWelcomeModal = false
+                    } else {
+                        showExitConfirmationModal = true
+                    }
+                    this@MainActivity.window.decorView.invalidate()
+                    this@MainActivity.window.decorView.requestLayout()
                 }
             }
 
-            BancostenoTheme(darkTheme = darkTheme) {
-                ModalNavigationDrawer(
-                    drawerState = drawerState,
-                    drawerContent = {
-                        NavDrawerContent(
-                            activeFileName = activeUri?.lastPathSegment ?: stringResource(R.string.no_file_loaded),
-                            onOpenPreferences = { showPreferencesModal = true },
-                            onOpen = { openDocumentLauncher.launch(arrayOf("*/*")) },
-                            onRefresh = {
-                                if (activeUri != null) {
-                                    loadFileAsync(activeUri!!)
-                                } else {
-                                    scope.launch {
-                                        isLoadingFile = true
-                                        delay(600)
-                                        isLoadingFile = false
-                                    }
-                                }
-                            },
-                            onSave = {
-                                if (activeUri != null) {
-                                    performSave()
-                                } else {
-                                    createDocumentLauncher.launch(getString(R.string.new_file_default_name))
-                                }
-                            },
-                            onSaveAs = {
-                                createDocumentLauncher.launch(activeUri?.lastPathSegment ?: getString(R.string.new_file_default_name))
-                            },
-                            onOpenInfo = { showInfoModal = true },
-                            onExit = { showExitConfirmationModal = true },
-                            onOpenAccounts = { showAccountModal = true },
-                            onOpenPayees = { showPayeeModal = true },
-                            onOpenCategories = { showCategoryModal = true },
-                            onOpenScheduled = { showScheduledModal = true },
-                            onCloseDrawer = { scope.launch { drawerState.close() } }
-                        )
-                    }
-                ) {
+            BancostenoTheme(
+                darkTheme = darkTheme,
+                isAmoled = isAmoled,
+                appPrimaryColor = appPrimaryColor,
+                colorblindMode = colorblindMode
+            ) {
+                if (!isAppReady) {
+                    PreparingEverythingScreen()
+                } else {
                     Scaffold(
                         topBar = {
                             TopMenuBar(
@@ -261,7 +284,7 @@ class MainActivity : AppCompatActivity() {
                                 isDirty = isDirty,
                                 isAutoSaveEnabled = autoSaveEnabled,
                                 isJustSaved = isJustSaved,
-                                onOpenDrawer = { scope.launch { drawerState.open() } },
+                                onOpenSettings = { showSettingsScreen = true },
                                 onSave = {
                                     if (activeUri != null) {
                                         performSave()
@@ -280,6 +303,7 @@ class MainActivity : AppCompatActivity() {
                             DashboardScreen(
                                 data = homeBankData,
                                 tabOrder = tabOrder,
+                                hiddenTabs = hiddenTabs,
                                 chartInterval = chartInterval,
                                 filterShowCleared = filterShowCleared,
                                 filterShowReconciled = filterShowReconciled,
@@ -309,7 +333,15 @@ class MainActivity : AppCompatActivity() {
                                     showTransactionModal = true
                                 },
                                 onDeleteTransaction = { key ->
+                                    TransactionImageManager.deleteImage(transactionImagesFolder, key)
                                     repository.deleteTransaction(key)
+                                },
+                                onSaveCategory = { cat ->
+                                    repository.saveCategory(cat)
+                                },
+                                budgetMetadata = prefsState.budgetMetadata,
+                                onUpdateBudgetVisual = { key, icon, color ->
+                                    scope.launch { appPreferences.updateBudgetVisual(key, icon, color) }
                                 },
                                 onSkipScheduled = { repository.skipScheduled(it) },
                                 onPostScheduled = { repository.postScheduledTransaction(it) },
@@ -327,7 +359,11 @@ class MainActivity : AppCompatActivity() {
                 // Modals
                 if (showInfoModal) {
                     InfoDialog(
-                        onDismiss = { showInfoModal = false }
+                        onDismiss = { showInfoModal = false },
+                        onUnlockHiddenFeatures = {
+                            scope.launch { appPreferences.setHiddenFeaturesUnlocked(true) }
+                        },
+                        isAlreadyUnlocked = hiddenFeaturesUnlocked
                     )
                 }
 
@@ -374,15 +410,25 @@ class MainActivity : AppCompatActivity() {
                     )
                 }
 
-                if (showPreferencesModal) {
-                    PreferencesModal(
+                if (showSettingsScreen) {
+                    SettingsScreen(
                         currentLanguage = language,
                         currentTheme = theme,
+                        currency = homeBankData.currency,
                         showWelcome = showWelcome,
                         tabOrder = tabOrder,
+                        hiddenTabs = hiddenTabs,
                         autoSaveEnabled = autoSaveEnabled,
                         autoSaveMode = autoSaveMode,
                         allowEditReconciled = allowEditReconciled,
+                        appPrimaryColor = appPrimaryColor,
+                        colorblindMode = colorblindMode,
+                        onAppPrimaryColorChange = { col ->
+                            scope.launch { appPreferences.setAppPrimaryColor(col) }
+                        },
+                        onColorblindModeChange = { enabled ->
+                            scope.launch { appPreferences.setColorblindMode(enabled) }
+                        },
                         onLanguageChange = { newLang ->
                             scope.launch { appPreferences.setLanguage(newLang) }
                         },
@@ -394,6 +440,9 @@ class MainActivity : AppCompatActivity() {
                         },
                         onTabOrderChange = { newOrder ->
                             scope.launch { appPreferences.setTabOrder(newOrder) }
+                        },
+                        onHiddenTabsChange = { hidden ->
+                            scope.launch { appPreferences.setHiddenTabs(hidden) }
                         },
                         onAutoSaveEnabledChange = { enabled ->
                             scope.launch { appPreferences.setAutoSaveEnabled(enabled) }
@@ -407,6 +456,26 @@ class MainActivity : AppCompatActivity() {
                         notificationsEnabled = notificationsEnabled,
                         notifyDayBefore = notifyDayBefore,
                         notificationFrequency = notificationFrequency,
+                        hiddenFeaturesUnlocked = hiddenFeaturesUnlocked,
+                        transactionImagesEnabled = transactionImagesEnabled,
+                        isDirty = isDirty,
+                        imageFolder = transactionImagesFolder,
+                        onEnableImagesAndRestart = { saveFirst ->
+                            scope.launch {
+                                if (saveFirst && activeUri != null) {
+                                    performSave()
+                                }
+                                appPreferences.setTransactionImagesEnabled(true)
+                                val intent = packageManager.getLaunchIntentForPackage(packageName)?.apply {
+                                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+                                }
+                                if (intent != null) {
+                                    startActivity(intent)
+                                    finishAffinity()
+                                    Runtime.getRuntime().exit(0)
+                                }
+                            }
+                        },
                         onNotificationsEnabledChange = { enabled ->
                             scope.launch { appPreferences.setNotificationsEnabled(enabled) }
                         },
@@ -416,46 +485,21 @@ class MainActivity : AppCompatActivity() {
                         onNotificationFrequencyChange = { freq ->
                             scope.launch { appPreferences.setNotificationFrequency(freq) }
                         },
-                        onDismiss = { showPreferencesModal = false }
-                    )
-                }
-
-                if (showAccountModal) {
-                    AccountModal(
-                        accounts = homeBankData.accounts,
-                        onSaveAccount = { repository.saveAccount(it) },
-                        onDeleteAccount = { repository.deleteAccount(it) },
-                        onDismiss = { showAccountModal = false }
-                    )
-                }
-
-                if (showCategoryModal) {
-                    CategoryModal(
+                        onTransactionImagesEnabledChange = { enabled ->
+                            scope.launch { appPreferences.setTransactionImagesEnabled(enabled) }
+                        },
                         categories = homeBankData.categories,
+                        accounts = homeBankData.accounts,
+                        payees = homeBankData.payees,
+                        scheduled = homeBankData.scheduled,
                         onSaveCategory = { repository.saveCategory(it) },
                         onDeleteCategory = { repository.deleteCategory(it) },
                         onMergeCategories = { src, dst, includeSub -> repository.mergeCategories(src, dst, includeSub) },
-                        onDismiss = { showCategoryModal = false }
-                    )
-                }
-
-                if (showPayeeModal) {
-                    PayeeModal(
-                        payees = homeBankData.payees,
-                        categories = homeBankData.categories,
+                        onSaveAccount = { repository.saveAccount(it) },
+                        onDeleteAccount = { repository.deleteAccount(it) },
                         onSavePayee = { repository.savePayee(it) },
-                        onSaveCategory = { repository.saveCategory(it) },
+                        onSaveCategoryForPayee = { repository.saveCategory(it) },
                         onDeletePayee = { repository.deletePayee(it) },
-                        onDismiss = { showPayeeModal = false }
-                    )
-                }
-
-                if (showScheduledModal) {
-                    ScheduledModal(
-                        scheduledItems = homeBankData.scheduled,
-                        accounts = homeBankData.accounts,
-                        categories = homeBankData.categories,
-                        payees = homeBankData.payees,
                         onSaveScheduled = { repository.saveScheduled(it) },
                         onDeleteScheduled = { repository.deleteScheduled(it) },
                         onToggleScheduledTemplate = { repository.toggleScheduledTemplate(it) },
@@ -463,9 +507,24 @@ class MainActivity : AppCompatActivity() {
                             editingTransaction = null
                             showTransactionModal = true
                         },
-                        onDismiss = { showScheduledModal = false }
+                        onOpenFile = { openDocumentLauncher.launch(arrayOf("*/*")) },
+                        onSaveFile = {
+                            if (activeUri != null) {
+                                performSave()
+                            } else {
+                                createDocumentLauncher.launch(getString(R.string.new_file_default_name))
+                            }
+                        },
+                        onSaveAsFile = {
+                            createDocumentLauncher.launch(activeUri?.lastPathSegment ?: getString(R.string.new_file_default_name))
+                        },
+                        onOpenInfo = { showInfoModal = true },
+                        onRegisterBackAction = { onSettingsBack = it },
+                        onDismiss = { showSettingsScreen = false }
                     )
                 }
+
+
 
                 if (showTransactionModal) {
                     AddEditTransactionModal(
@@ -475,14 +534,20 @@ class MainActivity : AppCompatActivity() {
                         payees = homeBankData.payees,
                         scheduledItems = homeBankData.scheduled,
                         allowEditReconciled = allowEditReconciled,
-                        onSaveTransaction = { transaction ->
-                            repository.saveTransaction(transaction)
+                        transactionImagesEnabled = transactionImagesEnabled,
+                        imageFolder = transactionImagesFolder,
+                        onSaveTransaction = { transaction, pendingUri ->
+                            val savedTx = repository.saveTransaction(transaction)
+                            if (pendingUri != null) {
+                                TransactionImageManager.saveImage(this@MainActivity, transactionImagesFolder, savedTx.key, pendingUri)
+                            }
                             if (autoSaveEnabled && autoSaveMode == AppPreferences.AUTO_SAVE_MODE_ON_TRANSACTION && activeUri != null) {
                                 performSave()
                             }
                         },
                         onSavePayee = { repository.savePayee(it) },
                         onSaveCategory = { repository.saveCategory(it) },
+                        onSaveScheduled = { repository.saveScheduled(it) },
                         onDismiss = { showTransactionModal = false }
                     )
                 }

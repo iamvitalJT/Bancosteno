@@ -7,17 +7,14 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Menu
-import androidx.compose.material.icons.filled.Save
-import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import com.iamvitaljt.bancosteno.R
 import com.iamvitaljt.bancosteno.domain.util.FileNameUtils
+import com.iamvitaljt.bancosteno.ui.theme.LucideIcons
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -26,7 +23,7 @@ fun TopMenuBar(
     isDirty: Boolean,
     isAutoSaveEnabled: Boolean,
     isJustSaved: Boolean,
-    onOpenDrawer: () -> Unit,
+    onOpenSettings: () -> Unit,
     onSave: () -> Unit
 ) {
     val cleanName = FileNameUtils.cleanFileName(activeFileName)
@@ -36,18 +33,21 @@ fun TopMenuBar(
         cleanName
     }
 
+    val isAmoled = MaterialTheme.colorScheme.background == Color.Black
+    val barContainerColor = if (isAmoled) Color.Black else MaterialTheme.colorScheme.primary
+    val barContentColor = if (isAmoled) Color.White else MaterialTheme.colorScheme.onPrimary
+
     val currentIcon = when {
-        isJustSaved -> Icons.Default.CheckCircle
-        !isDirty -> Icons.Default.Check
-        isAutoSaveEnabled -> Icons.Default.Sync
-        else -> Icons.Default.Save
+        isJustSaved -> LucideIcons.SaveCheck
+        !isDirty -> LucideIcons.Check
+        isAutoSaveEnabled -> LucideIcons.Refresh
+        else -> LucideIcons.SavePen
     }
 
     val currentIconTint = when {
-        isJustSaved -> MaterialTheme.colorScheme.primary
-        !isDirty -> MaterialTheme.colorScheme.primary
-        isAutoSaveEnabled -> MaterialTheme.colorScheme.tertiary
-        else -> MaterialTheme.colorScheme.error
+        isJustSaved || !isDirty -> barContentColor
+        isAutoSaveEnabled -> barContentColor.copy(alpha = 0.85f)
+        else -> Color(0xFFFFD54F) // Dorado/ámbar de advertencia de cambios sin guardar
     }
 
     TopAppBar(
@@ -56,11 +56,6 @@ fun TopMenuBar(
                 text = displayTitle,
                 style = MaterialTheme.typography.titleMedium
             )
-        },
-        navigationIcon = {
-            IconButton(onClick = onOpenDrawer) {
-                Icon(imageVector = Icons.Default.Menu, contentDescription = "Menu")
-            }
         },
         actions = {
             IconButton(onClick = onSave) {
@@ -71,18 +66,25 @@ fun TopMenuBar(
                                 (fadeOut(animationSpec = tween(180)) + scaleOut(targetScale = 0.8f))
                     },
                     label = "SaveIconAnimation"
-                ) { icon ->
+                ) { iconRes ->
                     Icon(
-                        imageVector = icon,
+                        painter = painterResource(id = iconRes),
                         contentDescription = stringResource(R.string.save),
                         tint = currentIconTint
                     )
                 }
             }
+            IconButton(onClick = onOpenSettings) {
+                Icon(
+                    painter = painterResource(id = LucideIcons.Settings),
+                    contentDescription = stringResource(R.string.settings),
+                    tint = barContentColor
+                )
+            }
         },
         colors = TopAppBarDefaults.topAppBarColors(
-            containerColor = MaterialTheme.colorScheme.primaryContainer,
-            titleContentColor = MaterialTheme.colorScheme.onPrimaryContainer
+            containerColor = barContainerColor,
+            titleContentColor = barContentColor
         )
     )
 }

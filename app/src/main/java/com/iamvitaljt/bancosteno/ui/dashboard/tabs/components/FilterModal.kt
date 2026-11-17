@@ -4,30 +4,29 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Block
-import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material.icons.filled.ExpandMore
-import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import com.iamvitaljt.bancosteno.R
+import com.iamvitaljt.bancosteno.data.model.Account
 import com.iamvitaljt.bancosteno.data.model.Category
 import com.iamvitaljt.bancosteno.data.model.Payee
 import com.iamvitaljt.bancosteno.data.model.Transaction
 import com.iamvitaljt.bancosteno.domain.model.TransactionFilterState
 import com.iamvitaljt.bancosteno.ui.dashboard.tabs.components.filter_sections.*
+import com.iamvitaljt.bancosteno.ui.theme.LucideIcons
 
 @Composable
 fun FilterModal(
     initialState: TransactionFilterState,
+    accounts: List<Account> = emptyList(),
     categories: List<Category>,
     payees: List<Payee>,
     transactions: List<Transaction>,
@@ -37,6 +36,7 @@ fun FilterModal(
     var localState by remember { mutableStateOf(initialState) }
 
     // Section collapse states
+    var expandedAccount by remember { mutableStateOf(false) }
     var expandedDate by remember { mutableStateOf(true) }
     var expandedType by remember { mutableStateOf(false) }
     var expandedStatus by remember { mutableStateOf(false) }
@@ -64,6 +64,23 @@ fun FilterModal(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
+                // Section 0: Cuenta
+                FilterAccordionItem(
+                    title = stringResource(R.string.filter_section_account),
+                    isEnabled = localState.accountEnabled,
+                    isIncludeMode = localState.accountIsInclude,
+                    isExpanded = expandedAccount,
+                    onEnabledChange = { localState = localState.copy(accountEnabled = it) },
+                    onIncludeModeChange = { localState = localState.copy(accountIsInclude = it) },
+                    onToggleExpand = { expandedAccount = !expandedAccount }
+                ) {
+                    AccountFilterSection(
+                        state = localState,
+                        accounts = accounts,
+                        onStateChange = { localState = it }
+                    )
+                }
+
                 // Section 1: Fecha
                 FilterAccordionItem(
                     title = stringResource(R.string.filter_section_date),
@@ -188,7 +205,7 @@ fun FilterModal(
                         onCheckedChange = { localState = localState.copy(showAlwaysReminders = it) }
                     )
                     Spacer(modifier = Modifier.width(6.dp))
-                    Icon(Icons.Default.Notifications, contentDescription = null, tint = Color(0xFFFFC107))
+                    Icon(painter = painterResource(id = LucideIcons.Bell), contentDescription = null, tint = Color(0xFFFFC107))
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(stringResource(R.string.tab_reminders), style = MaterialTheme.typography.bodyMedium)
                 }
@@ -204,7 +221,7 @@ fun FilterModal(
                         onCheckedChange = { localState = localState.copy(showAlwaysEmpty = it) }
                     )
                     Spacer(modifier = Modifier.width(6.dp))
-                    Icon(Icons.Default.Block, contentDescription = null)
+                    Icon(painter = painterResource(id = LucideIcons.CircleOff), contentDescription = null)
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(stringResource(R.string.filter_show_empty_cleared), style = MaterialTheme.typography.bodyMedium)
                 }
@@ -252,7 +269,7 @@ private fun FilterAccordionItem(
             ) {
                 IconButton(onClick = onToggleExpand, modifier = Modifier.size(28.dp)) {
                     Icon(
-                        imageVector = if (isExpanded) Icons.Default.ExpandMore else Icons.Default.ChevronRight,
+                        painter = painterResource(id = if (isExpanded) LucideIcons.ChevronDown else LucideIcons.ChevronRight),
                         contentDescription = null
                     )
                 }

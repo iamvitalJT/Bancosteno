@@ -1,23 +1,26 @@
 package com.iamvitaljt.bancosteno.ui.modals
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.CallMerge
-import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import com.iamvitaljt.bancosteno.R
 import com.iamvitaljt.bancosteno.data.model.Category
+import com.iamvitaljt.bancosteno.ui.theme.LucideIcons
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -28,13 +31,68 @@ fun CategoryModal(
     onMergeCategories: (sourceKey: Int, targetKey: Int, includeSubcategories: Boolean) -> Unit,
     onDismiss: () -> Unit
 ) {
+    AlertDialog(
+        properties = DialogProperties(dismissOnClickOutside = false, dismissOnBackPress = true),
+        onDismissRequest = onDismiss,
+        modifier = Modifier.fillMaxWidth(),
+        title = {
+            Text(
+                text = stringResource(R.string.categories_title),
+                fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.titleLarge
+            )
+        },
+        text = {
+            CategoryManagementContent(
+                categories = categories,
+                onSaveCategory = onSaveCategory,
+                onDeleteCategory = onDeleteCategory,
+                onMergeCategories = onMergeCategories,
+                modifier = Modifier.fillMaxWidth().heightIn(max = 480.dp)
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.close))
+            }
+        }
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun CategoryManagementContent(
+    categories: List<Category>,
+    onSaveCategory: (Category) -> Unit,
+    onDeleteCategory: (Int) -> Unit,
+    onMergeCategories: (sourceKey: Int, targetKey: Int, includeSubcategories: Boolean) -> Unit,
+    modifier: Modifier = Modifier.fillMaxSize(),
+    closeFormTrigger: Int = 0,
+    onFormOpenChanged: (Boolean) -> Unit = {}
+) {
     var selectedCategory by remember { mutableStateOf<Category?>(null) }
     var filterType by remember { mutableStateOf("all") } // "all", "expense", "income"
     var sortMode by remember { mutableStateOf(0) } // 0 = arrival/original, 1 = A-Z, 2 = Z-A
+    var isSearchOpen by remember { mutableStateOf(false) }
+    var searchQuery by remember { mutableStateOf("") }
     val expandedParentKeys = remember { mutableStateListOf<Int>() }
 
     var showForm by remember { mutableStateOf(false) }
     var showMergeDialog by remember { mutableStateOf(false) }
+
+    LaunchedEffect(closeFormTrigger) {
+        if (closeFormTrigger > 0) {
+            showForm = false
+            showMergeDialog = false
+        }
+    }
+
+    LaunchedEffect(showForm, showMergeDialog) {
+        onFormOpenChanged(showForm || showMergeDialog)
+    }
+
+
+    val focusManager = LocalFocusManager.current
     var showMergeConfirmDialog by remember { mutableStateOf(false) }
     var targetMergeCategory by remember { mutableStateOf<Category?>(null) }
     var includeSubcategories by remember { mutableStateOf(true) }
@@ -65,11 +123,25 @@ fun CategoryModal(
         showForm = true
     }
 
-    val rootCategories = remember(categories, filterType, sortMode) {
-        val filtered = when (filterType) {
+    val rootCategories = remember(categories, filterType, sortMode, searchQuery) {
+        val filteredByType = when (filterType) {
             "expense" -> categories.filter { !it.isIncome }
             "income" -> categories.filter { it.isIncome }
             else -> categories
+        }
+        val query = searchQuery.trim().lowercase()
+        val filtered = if (query.isEmpty()) {
+            filteredByType
+        } else {
+            filteredByType.filter { cat ->
+                if (cat.parent == 0) {
+                    cat.name.lowercase().contains(query) ||
+                        categories.any { it.parent == cat.key && it.name.lowercase().contains(query) }
+                } else {
+                    cat.name.lowercase().contains(query) ||
+                        categories.any { it.key == cat.parent && it.name.lowercase().contains(query) }
+                }
+            }
         }
         val roots = filtered.filter { it.parent == 0 }
         when (sortMode) {
@@ -79,19 +151,25 @@ fun CategoryModal(
         }
     }
 
-    AlertDialog(
-        properties = DialogProperties(dismissOnClickOutside = false, dismissOnBackPress = true),
-        onDismissRequest = onDismiss,
-        modifier = Modifier.fillMaxWidth(),
-        title = {
-            Text(
-                text = stringResource(R.string.categories_title),
-                fontWeight = FontWeight.Bold,
-                style = MaterialTheme.typography.titleLarge
-            )
-        },
-        text = {
-            Box(modifier = Modifier.fillMaxWidth().heightIn(max = 480.dp)) {
+    LaunchedEffect(searchQuery) {
+        if (searchQuery.isNotBlank()) {
+            val q = searchQuery.trim().lowercase()
+            categories.filter { it.parent != 0 && it.name.lowercase().contains(q) }.forEach { sub ->
+                if (!expandedParentKeys.contains(sub.parent)) {
+                    expandedParentKeys.add(sub.parent)
+                }
+            }
+        }
+    }
+
+    Box(
+        modifier = modifier.clickable(
+            interactionSource = remember { MutableInteractionSource() },
+            indication = null
+        ) {
+            focusManager.clearFocus()
+        }
+    ) {
                 if (showForm) {
                     Column(
                         modifier = Modifier.fillMaxWidth(),
@@ -170,7 +248,9 @@ fun CategoryModal(
                                         key = editingCategory?.key ?: 0,
                                         parent = selectedParentId,
                                         flags = flags,
-                                        name = catName.trim()
+                                        name = catName.trim(),
+                                        b0 = editingCategory?.b0,
+                                        b1 = editingCategory?.b1
                                     )
                                     onSaveCategory(cat)
                                     showForm = false
@@ -183,29 +263,75 @@ fun CategoryModal(
                     }
                 } else if (showMergeDialog && selectedCategory != null) {
                     if (showMergeConfirmDialog && targetMergeCategory != null) {
+                        val srcName = selectedCategory!!.getFormattedName(categories)
+                        val dstName = targetMergeCategory!!.getFormattedName(categories)
+                        val hasSubcategories = remember(categories, selectedCategory) {
+                            categories.any { it.parent == selectedCategory!!.key }
+                        }
+
                         Column(
                             modifier = Modifier.fillMaxWidth(),
-                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             Text(
                                 text = stringResource(R.string.combine_confirm_title),
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold
                             )
+
+                            // 1. Red box for Categoria A (Categoría a eliminar)
+                            Surface(
+                                color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.7f),
+                                shape = MaterialTheme.shapes.small,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(
+                                    text = srcName,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onErrorContainer,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.padding(10.dp)
+                                )
+                            }
+
+                            // 2. Arrow pointing down
+                            Box(
+                                modifier = Modifier.fillMaxWidth(),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    painter = painterResource(id = LucideIcons.ChevronDown),
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(24.dp)
+                                )
+                            }
+
+                            // 3. Cyan box for Categoria B (Categoría de destino)
+                            Surface(
+                                color = MaterialTheme.colorScheme.primaryContainer,
+                                shape = MaterialTheme.shapes.small,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(
+                                    text = dstName,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.padding(10.dp)
+                                )
+                            }
+
+                            // 4. Explanatory text below the boxes
+                            val confirmText = when {
+                                hasSubcategories && includeSubcategories -> stringResource(R.string.combine_confirm_msg_with_sub, srcName, dstName)
+                                hasSubcategories && !includeSubcategories -> stringResource(R.string.combine_confirm_msg_without_sub, srcName, dstName)
+                                else -> stringResource(R.string.combine_confirm_msg, srcName, dstName)
+                            }
                             Text(
-                                text = if (includeSubcategories) {
-                                    stringResource(
-                                        R.string.combine_confirm_msg_with_sub,
-                                        selectedCategory!!.getFormattedName(categories),
-                                        targetMergeCategory!!.getFormattedName(categories)
-                                    )
-                                } else {
-                                    stringResource(
-                                        R.string.combine_confirm_msg_without_sub,
-                                        selectedCategory!!.getFormattedName(categories),
-                                        targetMergeCategory!!.getFormattedName(categories)
-                                    )
-                                },
+                                text = confirmText,
                                 style = MaterialTheme.typography.bodyMedium
                             )
 
@@ -354,61 +480,128 @@ fun CategoryModal(
 
                         Spacer(modifier = Modifier.height(8.dp))
 
-                        // Action Buttons: Edit, Delete, Merge disabled until category selected
+                        // Action Buttons Row & Expandable Search Bar
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            IconButton(onClick = { openForm(null) }) {
-                                Icon(Icons.Default.Add, contentDescription = stringResource(R.string.add))
-                            }
-                            IconButton(
-                                enabled = selectedCategory != null,
-                                onClick = { openForm(selectedCategory) }
-                            ) {
-                                Icon(Icons.Default.Edit, contentDescription = stringResource(R.string.edit))
-                            }
-                            IconButton(
-                                enabled = selectedCategory != null,
-                                onClick = {
-                                    selectedCategory?.let { onDeleteCategory(it.key) }
-                                    selectedCategory = null
-                                }
-                            ) {
-                                Icon(
-                                    Icons.Default.Delete,
-                                    contentDescription = stringResource(R.string.delete),
-                                    tint = if (selectedCategory != null) MaterialTheme.colorScheme.error else Color.Gray
+                            if (isSearchOpen) {
+                                // Search field takes over the action row
+                                OutlinedTextField(
+                                    value = searchQuery,
+                                    onValueChange = { searchQuery = it },
+                                    placeholder = { Text(stringResource(R.string.search), style = MaterialTheme.typography.bodyMedium) },
+                                    singleLine = true,
+                                    leadingIcon = {
+                                        IconButton(onClick = {
+                                            searchQuery = ""
+                                            isSearchOpen = false
+                                        }) {
+                                            Icon(
+                                                painter = painterResource(id = LucideIcons.Search),
+                                                contentDescription = stringResource(R.string.search),
+                                                tint = MaterialTheme.colorScheme.primary
+                                            )
+                                        }
+                                    },
+                                    trailingIcon = {
+                                        if (searchQuery.isNotEmpty()) {
+                                            IconButton(onClick = { searchQuery = "" }) {
+                                                Icon(
+                                                    painter = painterResource(id = LucideIcons.X),
+                                                    contentDescription = stringResource(R.string.clear_filters),
+                                                    modifier = Modifier.size(18.dp)
+                                                )
+                                            }
+                                        }
+                                    },
+                                    modifier = Modifier.weight(1f),
+                                    shape = MaterialTheme.shapes.small
                                 )
-                            }
-                            IconButton(
-                                enabled = selectedCategory != null,
-                                onClick = {
-                                    targetMergeCategory = null
-                                    includeSubcategories = true
-                                    showMergeConfirmDialog = false
-                                    showMergeDialog = true
+                            } else {
+                                // Main Action Icons: Add, Edit, Delete, Combine, Sort, and Search (at the end)
+                                val buttonBorder = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+
+                                OutlinedIconButton(
+                                    onClick = { openForm(null) },
+                                    modifier = Modifier.size(40.dp),
+                                    border = buttonBorder
+                                ) {
+                                    Icon(painter = painterResource(id = LucideIcons.Plus), contentDescription = stringResource(R.string.add), modifier = Modifier.size(20.dp))
                                 }
-                            ) {
-                                Icon(Icons.AutoMirrored.Filled.CallMerge, contentDescription = stringResource(R.string.combine))
-                            }
-                            IconButton(
-                                onClick = { sortMode = (sortMode + 1) % 3 }
-                            ) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                OutlinedIconButton(
+                                    enabled = selectedCategory != null,
+                                    onClick = { openForm(selectedCategory) },
+                                    modifier = Modifier.size(40.dp),
+                                    border = buttonBorder
+                                ) {
+                                    Icon(painter = painterResource(id = LucideIcons.Pencil), contentDescription = stringResource(R.string.edit), modifier = Modifier.size(20.dp))
+                                }
+                                OutlinedIconButton(
+                                    enabled = selectedCategory != null,
+                                    onClick = {
+                                        selectedCategory?.let { onDeleteCategory(it.key) }
+                                        selectedCategory = null
+                                    },
+                                    modifier = Modifier.size(40.dp),
+                                    border = buttonBorder
+                                ) {
                                     Icon(
-                                        imageVector = Icons.Default.SortByAlpha,
-                                        contentDescription = "Ordenar",
-                                        tint = if (sortMode != 0) MaterialTheme.colorScheme.primary else Color.Gray
+                                        painter = painterResource(id = LucideIcons.Trash),
+                                        contentDescription = stringResource(R.string.delete),
+                                        tint = if (selectedCategory != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f),
+                                        modifier = Modifier.size(20.dp)
                                     )
-                                    if (sortMode != 0) {
-                                        Text(
-                                            text = if (sortMode == 1) "A-Z" else "Z-A",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            fontWeight = FontWeight.Bold,
-                                            color = MaterialTheme.colorScheme.primary
+                                }
+                                OutlinedIconButton(
+                                    enabled = selectedCategory != null,
+                                    onClick = {
+                                        targetMergeCategory = null
+                                        includeSubcategories = true
+                                        showMergeConfirmDialog = false
+                                        showMergeDialog = true
+                                    },
+                                    modifier = Modifier.size(40.dp),
+                                    border = buttonBorder
+                                ) {
+                                    Icon(painter = painterResource(id = LucideIcons.Combine), contentDescription = stringResource(R.string.combine), modifier = Modifier.size(20.dp))
+                                }
+                                OutlinedIconButton(
+                                    onClick = { sortMode = (sortMode + 1) % 3 },
+                                    modifier = Modifier.size(40.dp),
+                                    border = buttonBorder
+                                ) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(
+                                            painter = painterResource(id = if (sortMode == 2) LucideIcons.ArrowUpAZ else LucideIcons.ArrowDownAZ),
+                                            contentDescription = "Ordenar",
+                                            tint = if (sortMode != 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                                            modifier = Modifier.size(20.dp)
                                         )
+                                        if (sortMode != 0) {
+                                            Text(
+                                                text = if (sortMode == 1) "A-Z" else "Z-A",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.Bold,
+                                                color = MaterialTheme.colorScheme.primary
+                                            )
+                                        }
                                     }
+                                }
+                                // Search Button as last icon, matching size
+                                val isSearchActive = searchQuery.isNotBlank()
+                                OutlinedIconButton(
+                                    onClick = { isSearchOpen = true },
+                                    modifier = Modifier.size(40.dp),
+                                    border = buttonBorder
+                                ) {
+                                    Icon(
+                                        painter = painterResource(id = LucideIcons.Search),
+                                        contentDescription = stringResource(R.string.search),
+                                        tint = if (isSearchActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(20.dp)
+                                    )
                                 }
                             }
                         }
@@ -430,12 +623,18 @@ fun CategoryModal(
                             verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             items(rootCategories) { parentCat ->
-                                val children = remember(categories, parentCat, sortMode) {
+                                val children = remember(categories, parentCat, sortMode, searchQuery) {
                                     val sub = categories.filter { it.parent == parentCat.key }
+                                    val query = searchQuery.trim().lowercase()
+                                    val filteredSub = if (query.isEmpty() || parentCat.name.lowercase().contains(query)) {
+                                        sub
+                                    } else {
+                                        sub.filter { it.name.lowercase().contains(query) }
+                                    }
                                     when (sortMode) {
-                                        1 -> sub.sortedBy { it.name.lowercase() }
-                                        2 -> sub.sortedByDescending { it.name.lowercase() }
-                                        else -> sub
+                                        1 -> filteredSub.sortedBy { it.name.lowercase() }
+                                        2 -> filteredSub.sortedByDescending { it.name.lowercase() }
+                                        else -> filteredSub
                                     }
                                 }
                                 val isExpanded = expandedParentKeys.contains(parentCat.key)
@@ -466,7 +665,7 @@ fun CategoryModal(
                                                         modifier = Modifier.size(24.dp)
                                                     ) {
                                                         Icon(
-                                                            imageVector = if (isExpanded) Icons.Default.KeyboardArrowDown else Icons.Default.ChevronRight,
+                                                            painter = painterResource(id = if (isExpanded) LucideIcons.ChevronDown else LucideIcons.ChevronRight),
                                                             contentDescription = "Toggle"
                                                         )
                                                     }
@@ -528,13 +727,4 @@ fun CategoryModal(
                     }
                 }
             }
-        },
-        confirmButton = {
-            if (!showForm && !showMergeDialog) {
-                TextButton(onClick = onDismiss) {
-                    Text(stringResource(R.string.close))
-                }
-            }
-        }
-    )
 }

@@ -6,15 +6,15 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -25,7 +25,13 @@ import com.iamvitaljt.bancosteno.data.model.*
 import com.iamvitaljt.bancosteno.domain.usecase.RataDieConverter
 import com.iamvitaljt.bancosteno.domain.util.CurrencyFormatter
 import com.iamvitaljt.bancosteno.ui.components.AppDatePickerDialog
+import com.iamvitaljt.bancosteno.ui.components.AppTimePickerDialog
+import com.iamvitaljt.bancosteno.ui.theme.LucideIcons
+import com.iamvitaljt.bancosteno.ui.util.ThousandsSeparatorVisualTransformation
+import com.iamvitaljt.bancosteno.ui.util.formatAmountForInput
+import com.iamvitaljt.bancosteno.ui.util.hasAmountFormatError
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import kotlin.math.abs
 
@@ -61,7 +67,9 @@ fun ScheduledTab(
     var editPostTransactionType by remember { mutableStateOf("expense") } // "expense", "income", "transfer"
     var editPostStatus by remember { mutableStateOf(Transaction.STATUS_NONE) }
     var editPostReminderFlag by remember { mutableStateOf(false) }
+    var editPostTime by remember { mutableStateOf<LocalTime?>(null) }
     var showDatePicker by remember { mutableStateOf(false) }
+    var showTimePicker by remember { mutableStateOf(false) }
 
     fun openEditAndPostModal(sch: Scheduled) {
         selectedItemForEditPost = sch
@@ -72,7 +80,7 @@ fun ScheduledTab(
             else -> "expense"
         }
         editPostDate = if (sch.nextdate != 0L) RataDieConverter.fromRataDie(sch.nextdate) else LocalDate.now()
-        editPostAmountText = abs(sch.amount).toString()
+        editPostAmountText = formatAmountForInput(sch.amount)
         editPostAccountId = sch.account
         editPostDstAccountId = if (sch.dst_account != 0) sch.dst_account else (accounts.find { it.key != sch.account }?.key ?: 0)
         editPostPayeeText = payees.find { it.key == sch.payee }?.name ?: ""
@@ -104,12 +112,21 @@ fun ScheduledTab(
         )
     }
 
-    // Edit & Post Form Dialog (2 Buttons: Cancelar & Aceptar)
+    if (showTimePicker) {
+        AppTimePickerDialog(
+            initialHour = editPostTime?.hour ?: 9,
+            initialMinute = editPostTime?.minute ?: 0,
+            onTimeSelected = { editPostTime = it },
+            onDismiss = { showTimePicker = false }
+        )
+    }
+
     if (selectedItemForEditPost != null) {
         val sch = selectedItemForEditPost!!
-        val isFormValid = editPostAmountText.isNotBlank() &&
-                (editPostAmountText.toDoubleOrNull() ?: 0.0) != 0.0 &&
-                editPostAccountId != 0
+        val hasAmountError = hasAmountFormatError(editPostAmountText)
+        val parsedAmount = editPostAmountText.replace(',', '.').toDoubleOrNull() ?: 0.0
+        val isAmountValid = !hasAmountError && editPostAmountText.isNotBlank() && parsedAmount > 0.0
+        val isFormValid = isAmountValid && editPostAccountId != 0
 
         AlertDialog(
             properties = DialogProperties(dismissOnClickOutside = false, dismissOnBackPress = true),
@@ -150,21 +167,143 @@ fun ScheduledTab(
                         )
                     }
 
-                    // Mandatory Date Button
-                    OutlinedButton(
-                        onClick = { showDatePicker = true },
+                    // Execution Date, Due Time, and Reminder Rows (Google Tasks style, borderless with dividers)
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Icon(Icons.Default.CalendarMonth, contentDescription = null)
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text("Fecha del Pago: ${editPostDate.format(DateTimeFormatter.ISO_LOCAL_DATE)}")
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 4.dp)
+                        ) {
+                            // Row 1: Fecha de ejecución
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { showDatePicker = true }
+                                    .padding(vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    painter = painterResource(id = LucideIcons.CalendarClock),
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                                Spacer(modifier = Modifier.width(14.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = stringResource(R.string.execution_date),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Text(
+                                        text = editPostDate.format(DateTimeFormatter.ISO_LOCAL_DATE),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
+                            }
+
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+
+                            // Row 2: Hora de vencimiento
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { showTimePicker = true }
+                                    .padding(vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    painter = painterResource(id = LucideIcons.AlarmClock),
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                                Spacer(modifier = Modifier.width(14.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = stringResource(R.string.due_time),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Text(
+                                        text = editPostTime?.format(DateTimeFormatter.ofPattern("hh:mm a")) ?: stringResource(R.string.all_day),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
+                                if (editPostTime != null) {
+                                    IconButton(
+                                        onClick = { editPostTime = null },
+                                        modifier = Modifier.size(24.dp)
+                                    ) {
+                                        Icon(
+                                            painter = painterResource(id = LucideIcons.X),
+                                            contentDescription = stringResource(R.string.clear),
+                                            modifier = Modifier.size(16.dp),
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
+                            }
+
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+
+                            // Row 3: Recordatorio
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    painter = painterResource(id = LucideIcons.Bell),
+                                    contentDescription = null,
+                                    tint = if (editPostReminderFlag) Color(0xFFFFC107) else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                                Spacer(modifier = Modifier.width(14.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = stringResource(R.string.reminder_label),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Text(
+                                        text = if (editPostReminderFlag) stringResource(R.string.reminder_1_day_before) else stringResource(R.string.reminder_disabled),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
+                                Switch(
+                                    checked = editPostReminderFlag,
+                                    onCheckedChange = { editPostReminderFlag = it }
+                                )
+                            }
+                        }
+                    }
+
+                    if (hasAmountError) {
+                        Text(
+                            text = stringResource(R.string.error_amount_comma_cents),
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.labelSmall
+                        )
                     }
 
                     // Amount Text
                     OutlinedTextField(
                         value = editPostAmountText,
                         onValueChange = { editPostAmountText = it },
-                        isError = editPostAmountText.isBlank() || (editPostAmountText.toDoubleOrNull() ?: 0.0) == 0.0,
+                        isError = hasAmountError || editPostAmountText.isBlank() || (editPostAmountText.replace(',', '.').toDoubleOrNull() ?: 0.0) == 0.0,
+                        visualTransformation = ThousandsSeparatorVisualTransformation(),
                         label = { Text("Importe Obligatorio") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         modifier = Modifier.fillMaxWidth()
@@ -251,94 +390,44 @@ fun ScheduledTab(
                         )
                     }
 
-                    // Payment Mode Selection
-                    var expandedPaymode by remember { mutableStateOf(false) }
-                    val paymodeLabel = paymodes[editPostPaymode] ?: stringResource(R.string.paymode_none)
-                    ExposedDropdownMenuBox(
-                        expanded = expandedPaymode,
-                        onExpandedChange = { expandedPaymode = !expandedPaymode }
-                    ) {
-                        OutlinedTextField(
-                            value = paymodeLabel,
-                            onValueChange = {},
-                            readOnly = true,
-                            label = { Text("Modo de Pago") },
-                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedPaymode) },
-                            modifier = Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
-                        )
-                        ExposedDropdownMenu(
-                            expanded = expandedPaymode,
-                            onDismissRequest = { expandedPaymode = false }
-                        ) {
-                            paymodes.forEach { (modeKey, modeLbl) ->
-                                DropdownMenuItem(
-                                    text = { Text(modeLbl) },
-                                    onClick = { editPostPaymode = modeKey; expandedPaymode = false }
-                                )
-                            }
-                        }
-                    }
-
-                    // Status Selector & Bell Alert Toggle
+                    // Status Selector
                     Text(text = stringResource(R.string.status), style = MaterialTheme.typography.labelMedium)
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        SingleChoiceSegmentedButtonRow(modifier = Modifier.weight(1f)) {
-                            SegmentedButton(
-                                selected = editPostStatus == Transaction.STATUS_NONE,
-                                onClick = { editPostStatus = Transaction.STATUS_NONE },
-                                shape = SegmentedButtonDefaults.itemShape(index = 0, count = 4),
-                                icon = {}
-                            ) {
-                                Text("[ ]")
-                            }
-                            SegmentedButton(
-                                selected = editPostStatus == Transaction.STATUS_CLEARED,
-                                onClick = { editPostStatus = Transaction.STATUS_CLEARED },
-                                shape = SegmentedButtonDefaults.itemShape(index = 1, count = 4),
-                                icon = {}
-                            ) {
-                                Icon(Icons.Default.MoreHoriz, contentDescription = stringResource(R.string.status_cleared))
-                            }
-                            SegmentedButton(
-                                selected = editPostStatus == Transaction.STATUS_RECONCILED,
-                                onClick = { editPostStatus = Transaction.STATUS_RECONCILED },
-                                shape = SegmentedButtonDefaults.itemShape(index = 2, count = 4),
-                                icon = {}
-                            ) {
-                                Icon(
-                                    Icons.Default.CheckCircle,
-                                    contentDescription = stringResource(R.string.status_reconciled),
-                                    tint = if (editPostStatus == Transaction.STATUS_RECONCILED) Color(0xFF4CAF50) else LocalContentColor.current
-                                )
-                            }
-                            SegmentedButton(
-                                selected = editPostStatus == Transaction.STATUS_VOID,
-                                onClick = { editPostStatus = Transaction.STATUS_VOID },
-                                shape = SegmentedButtonDefaults.itemShape(index = 3, count = 4),
-                                icon = {}
-                            ) {
-                                Icon(Icons.Default.Block, contentDescription = stringResource(R.string.status_void))
-                            }
+                    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                        SegmentedButton(
+                            selected = editPostStatus == Transaction.STATUS_NONE,
+                            onClick = { editPostStatus = Transaction.STATUS_NONE },
+                            shape = SegmentedButtonDefaults.itemShape(index = 0, count = 4),
+                            icon = {}
+                        ) {
+                            Text("[ ]")
                         }
-
-                        Spacer(modifier = Modifier.width(4.dp))
-
-                        FilledIconToggleButton(
-                            checked = editPostReminderFlag,
-                            onCheckedChange = { editPostReminderFlag = it },
-                            colors = IconButtonDefaults.filledIconToggleButtonColors(
-                                checkedContainerColor = Color(0xFFFFC107),
-                                checkedContentColor = Color.Black
-                            )
+                        SegmentedButton(
+                            selected = editPostStatus == Transaction.STATUS_CLEARED,
+                            onClick = { editPostStatus = Transaction.STATUS_CLEARED },
+                            shape = SegmentedButtonDefaults.itemShape(index = 1, count = 4),
+                            icon = {}
+                        ) {
+                            Icon(painter = painterResource(id = LucideIcons.Ellipsis), contentDescription = stringResource(R.string.status_cleared))
+                        }
+                        SegmentedButton(
+                            selected = editPostStatus == Transaction.STATUS_RECONCILED,
+                            onClick = { editPostStatus = Transaction.STATUS_RECONCILED },
+                            shape = SegmentedButtonDefaults.itemShape(index = 2, count = 4),
+                            icon = {}
                         ) {
                             Icon(
-                                imageVector = Icons.Default.Notifications,
-                                contentDescription = stringResource(R.string.reminder)
+                                painter = painterResource(id = LucideIcons.CircleCheck),
+                                contentDescription = stringResource(R.string.status_reconciled),
+                                tint = if (editPostStatus == Transaction.STATUS_RECONCILED) Color(0xFF4CAF50) else LocalContentColor.current
                             )
+                        }
+                        SegmentedButton(
+                            selected = editPostStatus == Transaction.STATUS_VOID,
+                            onClick = { editPostStatus = Transaction.STATUS_VOID },
+                            shape = SegmentedButtonDefaults.itemShape(index = 3, count = 4),
+                            icon = {}
+                        ) {
+                            Icon(painter = painterResource(id = LucideIcons.CircleOff), contentDescription = stringResource(R.string.status_void))
                         }
                     }
 
@@ -355,7 +444,7 @@ fun ScheduledTab(
                 Button(
                     enabled = isFormValid,
                     onClick = {
-                        val parsedAmt = abs(editPostAmountText.toDoubleOrNull() ?: 0.0)
+                        val parsedAmt = abs(editPostAmountText.replace(',', '.').toDoubleOrNull() ?: 0.0)
                         val amt = if (editPostTransactionType == "income") parsedAmt else -parsedAmt
                         val catId = categories.find { it.getFormattedName(categories).equals(editPostCategoryText.trim(), ignoreCase = true) || it.name.equals(editPostCategoryText.trim(), ignoreCase = true) }?.key ?: 0
                         val payeeId = payees.find { it.name.equals(editPostPayeeText.trim(), ignoreCase = true) }?.key ?: 0
@@ -490,7 +579,7 @@ fun ScheduledTab(
                                     border = customBorder,
                                     contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp)
                                 ) {
-                                    Icon(Icons.Default.SkipNext, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Icon(painter = painterResource(id = LucideIcons.SkipForward), contentDescription = null, modifier = Modifier.size(16.dp))
                                     Spacer(modifier = Modifier.width(2.dp))
                                     Text(stringResource(R.string.action_skip), style = MaterialTheme.typography.labelSmall)
                                 }
@@ -502,7 +591,7 @@ fun ScheduledTab(
                                     border = customBorder,
                                     contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp)
                                 ) {
-                                    Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Icon(painter = painterResource(id = LucideIcons.Pencil), contentDescription = null, modifier = Modifier.size(16.dp))
                                     Spacer(modifier = Modifier.width(2.dp))
                                     Text(stringResource(R.string.action_edit_and_post), style = MaterialTheme.typography.labelSmall)
                                 }
@@ -520,7 +609,7 @@ fun ScheduledTab(
                                     border = customBorder,
                                     contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp)
                                 ) {
-                                    Icon(Icons.Default.CheckCircle, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Icon(painter = painterResource(id = LucideIcons.CircleCheck), contentDescription = null, modifier = Modifier.size(16.dp))
                                     Spacer(modifier = Modifier.width(2.dp))
                                     Text(stringResource(R.string.action_post), style = MaterialTheme.typography.labelSmall)
                                 }

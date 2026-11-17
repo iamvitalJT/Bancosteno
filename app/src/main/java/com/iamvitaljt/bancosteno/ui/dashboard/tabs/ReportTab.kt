@@ -11,16 +11,12 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material.icons.filled.FilterList
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -31,6 +27,7 @@ import com.iamvitaljt.bancosteno.data.model.Currency
 import com.iamvitaljt.bancosteno.data.model.Transaction
 import com.iamvitaljt.bancosteno.domain.usecase.CalculateBalances
 import com.iamvitaljt.bancosteno.domain.util.CurrencyFormatter
+import com.iamvitaljt.bancosteno.ui.theme.LucideIcons
 
 @Composable
 fun ReportTab(
@@ -106,7 +103,7 @@ fun ReportTab(
                 onClick = { showFilterModal = true },
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
             ) {
-                Icon(Icons.Default.FilterList, contentDescription = null, modifier = Modifier.size(18.dp))
+                Icon(painter = painterResource(id = LucideIcons.ListFilter), contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(text = stringResource(R.string.filter_button))
             }
@@ -178,7 +175,7 @@ fun ReportTab(
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Icon(
-                                    imageVector = if (isExpanded) Icons.Default.KeyboardArrowDown else Icons.Default.ChevronRight,
+                                    painter = painterResource(id = if (isExpanded) LucideIcons.ChevronDown else LucideIcons.ChevronRight),
                                     contentDescription = null
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
@@ -387,7 +384,7 @@ fun ReportTab(
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Icon(
-                            imageVector = Icons.Default.Notifications,
+                            painter = painterResource(id = LucideIcons.Bell),
                             contentDescription = null,
                             tint = Color(0xFFFFC107)
                         )

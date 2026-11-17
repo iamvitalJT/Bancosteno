@@ -15,13 +15,17 @@
     <string name="close">Cerrar</string>
     <string name="search">Buscar</string>
     <string name="clear_filters">Borrar Filtro</string>
+    <string name="clear_search">Borrar búsqueda</string>
+    <string name="clear">Borrar</string>
     <string name="inherit">Heredar</string>
     <string name="combine">Combinar</string>
     <string name="convert">Convertir</string>
     <string name="load_template">Abrir Plantilla / Programada</string>
     <string name="save_and_keep">Guardar y Mantener</string>
     <string name="exit">Salir</string>
-    <string name="preferences">Preferencias</string>
+    <string name="preferences">Ajustes</string>
+    <string name="settings">Ajustes</string>
+    <string name="settings_title">Ajustes</string>
     <string name="credits_author">Hecho por iamvitalJT - 2026</string>
     <string name="app_version_label">Versión %s</string>
     <string name="unsaved_tag">(Sin Guardar)</string>
@@ -44,6 +48,7 @@
     <string name="welcome_create_new">Crear nuevo archivo</string>
     <string name="welcome_open_file">Abrir archivo existente</string>
     <string name="welcome_show_next_time">Mostrar este aviso la próxima vez</string>
+    <string name="welcome_user_manual">Manual de Uso</string>
     <string name="welcome_error_uri">No se pudo acceder al último archivo. Selecciona uno manualmente.</string>
 
     <!-- Navigation & Titles -->
@@ -63,12 +68,33 @@
     <string name="tab_future">Futuro</string>
     <string name="tab_reminders">Recordar</string>
     <string name="tab_templates">Plantillas</string>
+    <string name="tab_budgets">Presupuestos</string>
+
+    <!-- Budgets Tab Localization -->
+    <string name="new_budget">Nuevo presupuesto</string>
+    <string name="edit_budget">Editar presupuesto</string>
+    <string name="delete_budget">Eliminar presupuesto</string>
+    <string name="budget_period">Período</string>
+    <string name="budget_monthly">Mensual</string>
+    <string name="budget_weekly">Semanal</string>
+    <string name="budget_monthly_limit">Límite mensual</string>
+    <string name="budget_weekly_limit">Límite semanal</string>
+    <string name="budget_this_month">Este mes</string>
+    <string name="budget_this_week">Esta semana</string>
+    <string name="budget_remaining">%s restante</string>
+    <string name="budget_over_by">Presupuesto excedido por %s</string>
+    <string name="budget_no_budgets">No hay presupuestos definidos</string>
+    <string name="budget_no_budgets_hint">Toca + Nuevo para crear un presupuesto para una categoría.</string>
+    <string name="budget_category">Categoría</string>
+    <string name="budget_select_category">Seleccionar categoría</string>
+    <string name="budget_enter_amount">Ingresa un importe válido</string>
 
     <!-- Informe Filter & Drill-down -->
     <string name="select_dimension_items">Seleccionar %1$s</string>
     <string name="select_all">Seleccionar Todas</string>
     <string name="deselect_all">Desmarcar Todas</string>
     <string name="detail_breakdown_title">%1$s</string>
+    <string name="btn_transactions">Transacciones</string>
 
     <!-- Saldo Actual Filters -->
     <string name="filter_title">Filtros de Visualización</string>
@@ -137,6 +163,9 @@
     <string name="tags">Etiquetas</string>
     <string name="source_account">Cuenta Origen</string>
     <string name="destination_account">Cuenta Destino</string>
+    <string name="error_account_mandatory">* Debe seleccionar una cuenta obligatoria</string>
+    <string name="error_dst_account_mandatory">* Debe seleccionar una cuenta de destino obligatoria</string>
+    <string name="error_amount_comma_cents">Se está usando la \',\' para separar centavos. Por favor no ingresar otro carácter.</string>
     <string name="reminder">Recordatorio (Campana)</string>
 
     <!-- Category Modal -->
@@ -147,8 +176,9 @@
     <string name="combine_category_notice">Categoría seleccionada a reemplazar: %1$s</string>
     <string name="combine_include_subcategories">Incluir subcategorías</string>
     <string name="combine_confirm_title">Confirmar Combinación</string>
-    <string name="combine_confirm_msg_with_sub">Se pasarán todas las transacciones y subcategorías de \"%1$s\" ➡️ \"%2$s\". Las subcategorías pasarán a formar parte de \"%2$s\" y \"%1$s\" será eliminada.</string>
-    <string name="combine_confirm_msg_without_sub">Se pasarán únicamente las transacciones directas de \"%1$s\" ➡️ \"%2$s\". Sus subcategorías quedarán sin categoría padre y \"%1$s\" será eliminada.</string>
+    <string name="combine_confirm_msg">Las transacciones asignadas a \"%1$s\" serán desplazadas a \"%2$s\" y \"%1$s\" será eliminada.</string>
+    <string name="combine_confirm_msg_with_sub">Las transacciones y subcategorías asignadas a \"%1$s\" serán desplazadas a \"%2$s\" y \"%1$s\" será eliminada.</string>
+    <string name="combine_confirm_msg_without_sub">Las transacciones asignadas a \"%1$s\" serán desplazadas a \"%2$s\" y \"%1$s\" será eliminada. Sus subcategorías quedarán sin categoría padre.</string>
     <string name="confirm">Confirmar</string>
     <string name="select_category_prompt">Selecciona una categoría de la lista para editar, eliminar o combinar.</string>
 
@@ -175,7 +205,7 @@
     <string name="scheduled_template_title">Convertida en Plantilla</string>
     <string name="scheduled_active_desc">Se ejecutará en fechas programadas</string>
     <string name="scheduled_template_desc">Solo servirá como plantilla de transacción</string>
-    <string name="repetition_pattern">Patrón de Repetición</string>
+    <string name="repetition_pattern">Frecuencia</string>
     <string name="pattern_daily">Diariamente</string>
     <string name="pattern_weekly">Semanalmente</string>
     <string name="pattern_monthly">Mensualmente</string>
@@ -197,6 +227,7 @@
     <string name="wday_saturday">Sábado</string>
     <string name="wday_sunday">Domingo</string>
     <string name="execution_date_prefix">Fecha de Ejecución: %1$s</string>
+    <string name="execution_date_title">Fecha de ejecución</string>
     <string name="occurrence_limit_label">Límite de Ocurrencias / Meses (0 = Sin límite)</string>
     <string name="duplicate">Duplicar</string>
     <string name="no_scheduled_registered">No hay transacciones programadas registradas</string>
@@ -266,8 +297,12 @@
     <string name="theme_system">Sistema</string>
     <string name="theme_light">Claro</string>
     <string name="theme_dark">Oscuro</string>
+    <string name="theme_amoled">Negro (Amoled)</string>
     <string name="pref_welcome">Mostrar pantalla de bienvenida al iniciar</string>
     <string name="pref_tab_order">Orden de Pestañas</string>
+    <string name="pref_cannot_hide_all_tabs">No se pueden ocultar todas las pestañas. Al menos una debe permanecer visible.</string>
+    <string name="show_tab">Mostrar pestaña</string>
+    <string name="hide_tab">Ocultar pestaña</string>
     <string name="pref_auto_save_title">Autoguardado</string>
     <string name="pref_auto_save_enable">Guardar automáticamente</string>
     <string name="pref_auto_save_frequency">Frecuencia de guardado</string>
@@ -324,6 +359,7 @@
 
     <!-- Transaction Filter Modal Strings -->
     <string name="filter_transactions_title">Filtro de Transacciones</string>
+    <string name="filter_section_account">Cuenta</string>
     <string name="filter_section_date">Fecha</string>
     <string name="filter_section_type">Tipo</string>
     <string name="filter_section_status">Estado</string>
@@ -357,4 +393,81 @@
     <string name="type_expense_transfer">Transferencia de gasto</string>
     <string name="type_income_transfer">Transferencia de ingreso</string>
     <string name="select_date">Seleccionar</string>
+
+    <!-- Settings Sections & Descriptions -->
+    <string name="settings_section_general">General</string>
+    <string name="settings_section_security">Seguridad y Sistema</string>
+    <string name="settings_section_data">Datos</string>
+    <string name="settings_section_file">Archivo</string>
+
+    <string name="settings_currency">Moneda</string>
+    <string name="settings_home_page">Pantalla de inicio</string>
+    <string name="settings_home_page_desc">Elegir qué pestañas mostrar y su orden</string>
+    <string name="settings_welcome">Pantalla de bienvenida</string>
+    <string name="settings_welcome_desc">Mostrar pantalla de bienvenida al iniciar</string>
+    <string name="settings_reconciled">Transacciones conciliadas</string>
+    <string name="settings_reconciled_desc">Permitir editar y eliminar transacciones conciliadas</string>
+    <string name="settings_auto_save_desc">Guardar automáticamente los cambios</string>
+    <string name="settings_notifications_desc">Notificar programadas atrasadas</string>
+    <string name="settings_accounts_desc">Añadir, renombrar o eliminar tus cuentas bancarias y de efectivo</string>
+    <string name="settings_categories_desc">Administrar, clasificar y combinar categorías</string>
+    <string name="settings_payees_desc">Administrar beneficiarios y modos de pago por defecto</string>
+    <string name="settings_scheduled_desc">Gestionar transacciones periódicas y plantillas</string>
+    <string name="settings_open_desc">Cargar un archivo existente (.xhb)</string>
+    <string name="settings_save_desc">Guardar cambios en el archivo actual</string>
+    <string name="settings_save_as_desc">Crear una copia o exportar archivo</string>
+    <string name="settings_info_desc">Detalles y propiedades del archivo actual</string>
+    <string name="settings_disabled">Desactivado</string>
+
+    <!-- Funciones Ocultas e Imágenes en Transacciones -->
+    <string name="settings_hidden_features">Funciones Ocultas</string>
+    <string name="settings_hidden_features_desc">Opciones avanzadas y experimentales</string>
+    <string name="hidden_features_unlocked_toast">¡Ahora puedes usar las funciones ocultas!</string>
+    <string name="pref_transaction_images">Imágenes en Transacciones</string>
+    <string name="pref_transaction_images_desc">Adjuntar y gestionar fotos en transacciones</string>
+    <string name="btn_view_image">Visualizar imagen</string>
+    <string name="btn_add_image">Añadir imagen</string>
+    <string name="btn_replace_image">Reemplazar imagen</string>
+    <string name="btn_delete_image">Eliminar imagen</string>
+    <string name="image_not_found">No se encontró la imagen</string>
+    <string name="tx_image_title">Imagen</string>
+    <string name="dialog_unsaved_changes_restart_title">Cambios sin guardar</string>
+    <string name="dialog_unsaved_changes_restart_msg">Hay cambios sin guardar en el archivo. ¿Deseas guardarlos antes de reiniciar la aplicación?</string>
+    <string name="btn_save_and_restart">Guardar y reiniciar</string>
+    <string name="btn_restart_without_saving">Reiniciar sin guardar</string>
+    <string name="dialog_disable_images_title">Imágenes en Transacciones</string>
+    <string name="dialog_disable_images_msg">¿Deseas eliminar todas las imágenes guardadas de las transacciones o prefieres conservarlas?</string>
+    <string name="btn_keep_images">Conservar</string>
+    <string name="btn_delete_images">Eliminar</string>
+
+    <string name="limit_operations">Límite de Operaciones</string>
+    <string name="planning_and_repetition">Planeación y Repetición</string>
+    <string name="due_time">Hora de vencimiento</string>
+    <string name="reminder_label">Recordatorio</string>
+    <string name="reminder_disabled">Desactivado</string>
+    <string name="reminder_same_day_same_time">El mismo día a la misma hora</string>
+    <string name="reminder_1_day_before">1 día antes</string>
+    <string name="reminder_3_days_before">3 días antes</string>
+    <string name="reminder_1_week_after">1 semana después</string>
+    <string name="hidden_features_already_unlocked">Ya tienes las funciones ocultas</string>
+    <string name="auto_save_active_desc">Se guardará el archivo automáticamente</string>
+    <string name="notifications_enabled_desc">Notificaciones activadas</string>
+    <string name="scroll_to_top">Subir al inicio</string>
+    <string name="edit_scheduled_title">Editar Transacción Programada</string>
+    <string name="add_scheduled_title">Añadir Transacción Programada</string>
+    <string name="edit_template_title">Editar Plantilla de Transacción</string>
+    <string name="add_template_title">Nueva Plantilla de Transacción</string>
+    <string name="app_color_title">Color de la aplicación</string>
+    <string name="app_color_desc">Personalización de color y accesibilidad</string>
+    <string name="colorblind_mode">Modo daltónico</string>
+    <string name="colorblind_mode_desc">Aplica paleta de alto contraste segura (Okabe-Ito) y texturas</string>
+    <string name="delete_budget_confirm_title">Eliminar presupuesto</string>
+    <string name="delete_budget_confirm_message">¿Deseas eliminar este presupuesto?</string>
+    <string name="execution_date">Fecha de ejecución</string>
+    <string name="budget_choose_icon">Elegir icono</string>
+    <string name="budget_choose_color">Elegir color</string>
+    <string name="set_time">Establecer hora</string>
+    <string name="all_day">Todo el día</string>
+    <string name="reorder">Reordenar</string>
+    <string name="coming_soon">Próximamente</string>
 </resources>

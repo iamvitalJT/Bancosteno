@@ -181,9 +181,10 @@ class HomeBankRepository {
     }
 
     // Transaction CRUD & Inherit & Status Update
-    fun saveTransaction(transaction: Transaction) {
+    fun saveTransaction(transaction: Transaction): Transaction {
         val current = _data.value
         val list = current.transactions.toMutableList()
+        val resultTx: Transaction
 
         if (transaction.isTransfer && transaction.dst_account != 0) {
             val srcKey = if (transaction.key == 0) nextKey(list.map { it.key }) else transaction.key
@@ -209,6 +210,7 @@ class HomeBankRepository {
 
             val dstIdx = list.indexOfFirst { it.key == dstKey }
             if (dstIdx >= 0) list[dstIdx] = dstTx else list.add(dstTx)
+            resultTx = srcTx
         } else {
             val key = if (transaction.key == 0) nextKey(list.map { it.key }) else transaction.key
             val savedTx = transaction.copy(key = key)
@@ -218,10 +220,12 @@ class HomeBankRepository {
             } else {
                 list.add(savedTx)
             }
+            resultTx = savedTx
         }
 
         _data.value = current.copy(transactions = list)
         markDirty()
+        return resultTx
     }
 
     fun updateTransactionStatus(key: Int, newStatus: Int) {

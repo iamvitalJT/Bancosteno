@@ -1,19 +1,20 @@
 package com.iamvitaljt.bancosteno.ui.preferences
 
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowDownward
-import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.iamvitaljt.bancosteno.ui.theme.LucideIcons
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
@@ -43,6 +44,8 @@ fun PreferencesModal(
     onThemeChange: (String) -> Unit,
     onShowWelcomeChange: (Boolean) -> Unit,
     onTabOrderChange: (String) -> Unit,
+    hiddenTabs: String = "",
+    onHiddenTabsChange: (String) -> Unit = {},
     onAutoSaveEnabledChange: (Boolean) -> Unit,
     onAutoSaveModeChange: (String) -> Unit,
     onAllowEditReconciledChange: (Boolean) -> Unit = {},
@@ -96,6 +99,7 @@ fun PreferencesModal(
 
     val tabLabels = mapOf(
         "accounts" to stringResource(R.string.tab_accounts),
+        "budgets" to stringResource(R.string.tab_budgets),
         "total_chart" to stringResource(R.string.tab_total_chart),
         "report" to stringResource(R.string.tab_report),
         "report_advanced" to stringResource(R.string.tab_report_advanced),
@@ -472,37 +476,101 @@ fun PreferencesModal(
 
                 HorizontalDivider()
 
-                // Dashboard Tab Reorderer
+                var localHiddenTabs by remember(hiddenTabs) { mutableStateOf(hiddenTabs) }
+                // Keep local state in sync if external hiddenTabs changes
+                LaunchedEffect(hiddenTabs) {
+                    localHiddenTabs = hiddenTabs
+                }
+                val hiddenSet = remember(localHiddenTabs) {
+                    localHiddenTabs.split(",").filter { it.isNotBlank() }.toSet()
+                }
+                val visibleCount = tabKeys.size - hiddenSet.size
+
+                val isDark = when (currentTheme) {
+                    "dark" -> true
+                    "light" -> false
+                    else -> isSystemInDarkTheme()
+                }
+
                 Text(
                     text = stringResource(R.string.pref_tab_order),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold
                 )
+
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     tabKeys.forEachIndexed { index, key ->
                         val label = tabLabels[key] ?: key
+                        val isHidden = hiddenSet.contains(key)
+                        val isLastVisible = !isHidden && visibleCount <= 1
+
+                        val eyeTint = if (isDark) {
+                            if (isHidden) Color.White.copy(alpha = 0.45f) else Color.White
+                        } else {
+                            if (isHidden) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f) else MaterialTheme.colorScheme.onSurface
+                        }
+
                         Card(
                             modifier = Modifier.fillMaxWidth(),
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+                            colors = CardDefaults.cardColors(
+                                containerColor = if (isHidden) MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f) else MaterialTheme.colorScheme.surfaceVariant
+                            )
                         ) {
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                                    .padding(horizontal = 12.dp, vertical = 4.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
-                                Text(text = label, style = MaterialTheme.typography.bodyMedium)
-                                Row {
+                                Text(
+                                    text = label,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = if (isHidden) MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f) else MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(2.dp)
+                                ) {
+                                    IconButton(
+                                        enabled = !isLastVisible,
+                                        onClick = {
+                                            val currentSet = localHiddenTabs.split(",").filter { it.isNotBlank() }.toMutableSet()
+                                            if (isHidden) {
+                                                currentSet.remove(key)
+                                            } else {
+                                                if (tabKeys.size - currentSet.size > 1) {
+                                                    currentSet.add(key)
+                                                }
+                                            }
+                                            val newHidden = currentSet.joinToString(",")
+                                            localHiddenTabs = newHidden
+                                            onHiddenTabsChange(newHidden)
+                                        },
+                                        modifier = Modifier.size(32.dp)
+                                    ) {
+                                        Icon(
+                                            painter = painterResource(id = if (isHidden) LucideIcons.EyeOff else LucideIcons.Eye),
+                                            contentDescription = if (isHidden) stringResource(R.string.show_tab) else stringResource(R.string.hide_tab),
+                                            modifier = Modifier.size(20.dp),
+                                            tint = if (isLastVisible) eyeTint.copy(alpha = 0.3f) else eyeTint
+                                        )
+                                    }
                                     IconButton(
                                         enabled = index > 0,
                                         onClick = {
                                             val item = tabKeys.removeAt(index)
                                             tabKeys.add(index - 1, item)
                                             onTabOrderChange(tabKeys.joinToString(","))
-                                        }
+                                        },
+                                        modifier = Modifier.size(32.dp)
                                     ) {
-                                        Icon(Icons.Default.ArrowUpward, contentDescription = "Move Up")
+                                        Icon(
+                                            painter = painterResource(id = LucideIcons.ChevronUp),
+                                            contentDescription = "Move Up",
+                                            modifier = Modifier.size(20.dp)
+                                        )
                                     }
                                     IconButton(
                                         enabled = index < tabKeys.size - 1,
@@ -510,12 +578,43 @@ fun PreferencesModal(
                                             val item = tabKeys.removeAt(index)
                                             tabKeys.add(index + 1, item)
                                             onTabOrderChange(tabKeys.joinToString(","))
-                                        }
+                                        },
+                                        modifier = Modifier.size(32.dp)
                                     ) {
-                                        Icon(Icons.Default.ArrowDownward, contentDescription = "Move Down")
+                                        Icon(
+                                            painter = painterResource(id = LucideIcons.ChevronDown),
+                                            contentDescription = "Move Down",
+                                            modifier = Modifier.size(20.dp)
+                                        )
                                     }
                                 }
                             }
+                        }
+                    }
+                }
+
+                if (visibleCount <= 1) {
+                    Surface(
+                        shape = MaterialTheme.shapes.small,
+                        color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.6f),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                painter = painterResource(id = LucideIcons.TriangleAlert),
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = stringResource(R.string.pref_cannot_hide_all_tabs),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onErrorContainer
+                            )
                         }
                     }
                 }
